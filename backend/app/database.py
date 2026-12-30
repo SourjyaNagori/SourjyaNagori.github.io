@@ -5,6 +5,119 @@ from typing import Any, Iterator
 from app.config import get_settings
 
 
+DEFAULT_PROJECTS = [
+    (
+        "SubRadar Alerts",
+        "subradar-alerts",
+        "Self-hosted OTT, utility, and UPI AutoPay subscription tracker with automated 10-day advance Email and Telegram renewal alerts.",
+        "Dual SQLite/PostgreSQL adapter, composite unique idempotency keys on alert_logs, and zero-cost daily scheduling via GitHub Actions cron + Render Docker.",
+        "Python, FastAPI, PostgreSQL, SQLite, Docker, GitHub Actions",
+        "",
+        "",
+        1,
+        True,
+    ),
+    (
+        "TradeNXT Market Intelligence Suite",
+        "tradenxt-platform",
+        "Automated market intelligence and subscription web platform featuring live NSE F&O sectoral heatmaps, Camarilla R4 scanners, Razorpay payments, and webhook execution bridges.",
+        "Core PHP and MySQL architecture with role-based admin controls, AJAX analytics, automated 30-day membership expiration crons, and Telegram integration.",
+        "Core PHP, MySQL, Python, Razorpay, Webhooks, Linux",
+        "",
+        "https://tradenxt.blissenterprise.in",
+        2,
+        True,
+    ),
+    (
+        "University Admission & Exam Portals",
+        "university-exam-portals",
+        "Production multi-course student admission, online fee payment, examination form-fillup, script tracking, and automated provisional certificate systems for public universities.",
+        "Core PHP and raw SQL tuned for high-concurrency deadline traffic, webhook-safe payment reconciliation, and TCPDF/FPDF captcha-verified certificate workflows.",
+        "Core PHP, MySQL, TCPDF/FPDF, Payment & SMS Gateways, Linux",
+        "",
+        "",
+        3,
+        True,
+    ),
+    (
+        "JournalIt — Trading Analytics & P&L Journal",
+        "journalit-analytics",
+        "Web-based trade journaling and performance analytics platform tracking cumulative equity curves, win/loss distribution, and execution discipline metrics.",
+        "Fast relational query layer for multi-account P&L aggregation, lightweight interactive charts, and clean session management hosted on Linux/Cloudflare.",
+        "PHP, MySQL, JavaScript, Chart Analytics, Cloudflare",
+        "",
+        "https://journalit.blissenterprise.in",
+        4,
+        True,
+    ),
+    (
+        "LotCalc — Multi-Asset Risk & Position Calculator",
+        "lotcalc-risk-engine",
+        "Responsive Forex and CFD position sizing and risk-management web app built for instant trade sizing before order execution.",
+        "Python backend served via Gunicorn behind Apache and Cloudflare with zero-latency deterministic risk calculations across currency pairs and indices.",
+        "Python, Gunicorn, Apache, JavaScript, Cloudflare",
+        "",
+        "https://lotcalc.blissenterprise.in",
+        5,
+        True,
+    ),
+    (
+        "Real-Time Options GEX & Order Flow Pipeline",
+        "realtime-gex-pipeline",
+        "Automated Python WebSocket ingestion pipeline computing live Gamma Exposure (GEX) regimes, Call/Put walls, and Zero Gamma levels for intraday charting.",
+        "Event-driven DXLink/API WebSocket consumer, low-latency state calculations, and containerized 24/7 Docker + Linux infrastructure.",
+        "Python, WebSockets, REST APIs, Docker, Linux",
+        "",
+        "",
+        6,
+        True,
+    ),
+]
+
+DEFAULT_ENTRIES = [
+    ("skill", "Backend", "Python & FastAPI", "REST APIs, WebSockets, async workers, Pytest, Gunicorn", "", "", 1),
+    ("skill", "Backend", "Core PHP (7.4 / 8.x)", "Production portals, Razorpay/Cashfree & SMS gateways, TCPDF/FPDF", "", "", 2),
+    ("skill", "Database", "MySQL & PostgreSQL", "Raw SQL optimization, schema design, indexing, migrations, SQLite", "", "", 3),
+    ("skill", "Infra & DevOps", "Linux, Docker & Networking", "Ubuntu/CloudLinux, Nginx, Apache, Cloudflare, CCNA certified", "", "", 4),
+    (
+        "experience",
+        "Experience",
+        "Full-Stack & Algorithmic Systems Developer",
+        "Independent / Bliss Enterprise & SK Infotech",
+        "Present",
+        "Architecting and operating self-hosted Python/PHP web platforms (TradeNXT, JournalIt, LotCalc), automated market-data WebSocket pipelines, and Dockerized Linux servers.",
+        1,
+    ),
+    (
+        "experience",
+        "Experience",
+        "Senior PHP Developer",
+        "University & Academic Examination Platforms",
+        "Prior",
+        "Built multi-course online admission systems, examination form-fillup and script management portals, payment/SMS gateway integrations, and automated certificate verification workflows.",
+        2,
+    ),
+    (
+        "experience",
+        "Experience",
+        "Project Assistant — Examination & Server Ops",
+        "University IT & Examination Operations",
+        "Earlier",
+        "Managed end-to-end university examination processing, Linux/Windows server administration, network troubleshooting, and statistical reporting using Visual FoxPro 9.0 and Visual Basic.",
+        3,
+    ),
+    (
+        "experience",
+        "Experience",
+        "Web Development & Operations Intern",
+        "Academic Web & Assessment Operations",
+        "Earlier",
+        "Maintained institutional websites, supported confidential question paper printing workflows, and handled high-accuracy OMR examination evaluation operations.",
+        4,
+    ),
+]
+
+
 class DBConnection:
     """Thin dual-mode wrapper: local SQLite and production PostgreSQL."""
 
@@ -72,6 +185,17 @@ def get_db(
         db.close()
 
 
+def _ensure_column(db: DBConnection, table: str, column: str, col_def: str) -> None:
+    """Safely adds newly introduced columns to existing SQLite or PostgreSQL databases."""
+    if db.is_postgres:
+        db.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {column} {col_def}")
+    else:
+        cols = db.fetchall(f"PRAGMA table_info({table})")
+        existing = {c["name"] for c in cols}
+        if column not in existing:
+            db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {col_def}")
+
+
 def init_db(
     database_url: str | None = None,
     sqlite_path: str | None = None,
@@ -91,6 +215,7 @@ def init_db(
                 github_url          VARCHAR(255) NOT NULL,
                 linkedin_url        VARCHAR(255) DEFAULT '',
                 resume_url          VARCHAR(255) DEFAULT '',
+                avatar_url          TEXT DEFAULT '',
                 boot_lines          TEXT NOT NULL,
                 default_theme       VARCHAR(16) DEFAULT 'dark',
                 updated_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -128,6 +253,7 @@ def init_db(
                 id                  {id_col},
                 name                VARCHAR(120) NOT NULL,
                 email               VARCHAR(255) NOT NULL,
+                phone               VARCHAR(32) DEFAULT '',
                 subject             VARCHAR(180) DEFAULT '',
                 message             TEXT NOT NULL,
                 is_read             BOOLEAN DEFAULT FALSE,
@@ -138,12 +264,59 @@ def init_db(
         for stmt in statements:
             db.execute(stmt)
 
+        # Seamless schema upgrades for existing local SQLite or live Neon Postgres DBs
+        _ensure_column(db, "site_profile", "avatar_url", "TEXT DEFAULT ''")
+        _ensure_column(db, "contact_messages", "phone", "VARCHAR(32) DEFAULT ''")
+
+
+def sync_default_catalog(
+    database_url: str | None = None,
+    sqlite_path: str | None = None,
+) -> dict[str, int]:
+    """Inserts any missing default projects (by slug) and experience items (by title) without overwriting edits."""
+    added_projects = 0
+    added_entries = 0
+    with get_db(database_url=database_url, sqlite_path=sqlite_path) as db:
+        for p in DEFAULT_PROJECTS:
+            exists = db.fetchone("SELECT id FROM projects WHERE slug = ?", (p[1],))
+            if not exists:
+                db.execute(
+                    """
+                    INSERT INTO projects (
+                        title, slug, summary, architecture_note, tech_stack,
+                        github_url, live_url, display_order, is_featured
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    p,
+                )
+                added_projects += 1
+
+        for e in DEFAULT_ENTRIES:
+            exists = db.fetchone(
+                "SELECT id FROM skills_experience WHERE entry_type = ? AND title = ?",
+                (e[0], e[2]),
+            )
+            if not exists:
+                db.execute(
+                    """
+                    INSERT INTO skills_experience (
+                        entry_type, category, title, subtitle, timeframe, description, display_order
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    e,
+                )
+                added_entries += 1
+
+    return {"added_projects": added_projects, "added_entries": added_entries}
+
 
 def seed_initial_content(
     database_url: str | None = None,
     sqlite_path: str | None = None,
 ) -> None:
-    """Seeds default portfolio content once; editable anytime from /admin."""
+    """Seeds default portfolio content once on a fresh database."""
     with get_db(database_url=database_url, sqlite_path=sqlite_path) as db:
         existing = db.fetchone("SELECT id FROM site_profile WHERE id = 1")
         if existing:
@@ -162,10 +335,10 @@ def seed_initial_content(
             """
             INSERT INTO site_profile (
                 id, full_name, role_title, location, availability_badge,
-                bio, email, github_url, linkedin_url, resume_url,
+                bio, email, github_url, linkedin_url, resume_url, avatar_url,
                 boot_lines, default_theme
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 1,
@@ -183,89 +356,10 @@ def seed_initial_content(
                 "https://github.com/SourjyaNagori",
                 "",
                 "",
+                "",
                 default_boot,
                 "dark",
             ),
         )
 
-        seed_projects = [
-            (
-                "SubRadar Alerts",
-                "subradar-alerts",
-                "Self-hosted OTT, utility, and UPI AutoPay subscription tracker with automated 10-day advance Email and Telegram renewal alerts.",
-                "Dual SQLite/PostgreSQL adapter, composite unique idempotency keys on alert_logs, and zero-cost daily scheduling via GitHub Actions cron + Render Docker.",
-                "Python, FastAPI, PostgreSQL, SQLite, Docker, GitHub Actions",
-                "https://github.com/SourjyaNagori/subradar-alerts",
-                "",
-                1,
-                True,
-            ),
-            (
-                "University Admission & Exam Portals",
-                "university-exam-portals",
-                "Production multi-course student admission, online fee payment, examination form-fillup, and dynamic certificate generation systems serving public universities.",
-                "Core PHP and raw SQL tuned for high-concurrency deadline traffic, webhook-safe payment reconciliation, and automated PDF/captcha verification workflows.",
-                "Core PHP, MySQL, Linux, Nginx/Apache, Payment & SMS Gateways",
-                "https://github.com/SourjyaNagori",
-                "",
-                2,
-                True,
-            ),
-            (
-                "Automated Market Data & Execution Pipelines",
-                "market-data-pipelines",
-                "Real-time WebSocket options/futures data ingestion pipelines, webhook execution listeners, and self-hosted analytics dashboards.",
-                "Event-driven Python workers streaming live feeds, containerized Linux/Docker deployment behind Cloudflare, and deterministic validation checks.",
-                "Python, WebSockets, REST APIs, Docker, Linux, Cloudflare",
-                "https://github.com/SourjyaNagori",
-                "",
-                3,
-                True,
-            ),
-        ]
-        for p in seed_projects:
-            db.execute(
-                """
-                INSERT INTO projects (
-                    title, slug, summary, architecture_note, tech_stack,
-                    github_url, live_url, display_order, is_featured
-                )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                p,
-            )
-
-        seed_entries = [
-            ("skill", "Backend", "Python & FastAPI", "REST APIs, async workers, Pytest, Pydantic", "", "", 1),
-            ("skill", "Backend", "Core PHP (7.4 / 8.x)", "Production web apps, payment & SMS gateways, PDF engines", "", "", 2),
-            ("skill", "Database", "MySQL & PostgreSQL", "Raw SQL, schema design, indexing, migrations, SQLite", "", "", 3),
-            ("skill", "Infra & DevOps", "Linux, Docker & Networking", "Ubuntu/CloudLinux, Nginx, Apache, Cloudflare, CCNA certified", "", "", 4),
-            (
-                "experience",
-                "Experience",
-                "Independent Systems & Automation Developer",
-                "Web Platforms & Algorithmic Tools",
-                "Present",
-                "Designing and deploying self-hosted Python/PHP web apps, real-time API pipelines, and cloud infrastructure.",
-                1,
-            ),
-            (
-                "experience",
-                "Experience",
-                "Senior PHP Developer",
-                "University & Enterprise Web Portals",
-                "Prior",
-                "Built and maintained admission, examination, and automated result/certificate portals with payment and SMS gateway integrations.",
-                2,
-            ),
-        ]
-        for e in seed_entries:
-            db.execute(
-                """
-                INSERT INTO skills_experience (
-                    entry_type, category, title, subtitle, timeframe, description, display_order
-                )
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-                """,
-                e,
-            )
+    sync_default_catalog(database_url=database_url, sqlite_path=sqlite_path)

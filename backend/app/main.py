@@ -6,7 +6,7 @@ from typing import Any, Literal
 
 from fastapi import Cookie, Depends, FastAPI, Form, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 import httpx
 from pydantic import BaseModel, Field
@@ -20,7 +20,14 @@ from app.auth import (
     verify_admin_credentials,
 )
 from app.config import get_settings
-from app.database import get_db, get_db_engine_name, init_db, seed_initial_content
+from app.database import (
+    get_db,
+    get_db_engine_name,
+    init_db,
+    seed_initial_content,
+    sync_default_catalog,
+)
+from app.security import validate_avatar_url, validate_mobile_number, validate_safe_text
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -35,7 +42,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(
     title="Sourjya Portfolio CMS & API",
     description="Backend API, Contact Inbox, and Admin Panel powering sourjyanagori.github.io",
-    version="1.0.0",
+    version="1.1.0",
     lifespan=lifespan,
 )
 
@@ -60,6 +67,7 @@ class ProfileUpdate(BaseModel):
     github_url: str = Field("", max_length=255)
     linkedin_url: str = Field("", max_length=255)
     resume_url: str = Field("", max_length=255)
+    avatar_url: str = Field("", max_length=500000)
     boot_lines: str = Field(..., min_length=1, max_length=1500)
     default_theme: Literal["dark", "light"] = "dark"
 
@@ -89,9 +97,10 @@ class SkillExperiencePayload(BaseModel):
 class ContactSubmission(BaseModel):
     name: str = Field(..., min_length=2, max_length=120)
     email: str = Field(..., min_length=5, max_length=255)
+    phone: str = Field(..., min_length=7, max_length=24)
     subject: str = Field("", max_length=180)
-    message: str = Field(..., min_length=5, max_length=3000)
-    website: str = ""  # Hidden honeypot field to silently reject bots
+    message: str = Field(..., min_length=5, max_length=2000)
+    website: str = ""  # Hidden honeypot field
 
 
 def _slugify(value: str) -> str:
@@ -99,13 +108,15 @@ def _slugify(value: str) -> str:
     return clean or "project"
 
 
-def _notify_telegram_contact(name: str, email: str, subject: str, message: str) -> None:
+def _notify_telegram_contact(name: str, email: str, phone: str, subject: str, message: str) -> None:
     settings = get_settings()
     if not settings.telegram_bot_token or not settings.telegram_chat_id:
         return
     text = (
         f"New Portfolio Inquiry\n"
-        f"From: {name} ({email})\n"
+        f"From: {name}\n"
+        f"Email: {email}\n"
+        f"Mobile: {phone}\n"
         f"Subject: {subject or 'General Inquiry'}\n\n"
         f"{message[:800]}"
     )
@@ -177,40 +188,38 @@ def health_check():
 
 @app.get("/api/public/portfolio")
 def get_public_portfolio():
-    """Single fast JSON payload consumed by sourjyanagori.github.io."""
     return _build_public_payload()
 
 
 @app.post("/api/public/contact", status_code=201)
 def submit_contact_message(payload: ContactSubmission):
-    # Honeypot triggered by automated spam bots: pretend success without saving
+    # Honeypot triggered by automated bots
     if payload.website.strip():
         return {"received": True, "message": "Thank you for reaching out."}
 
-    if "@" not in payload.email or "." not in payload.email.split("@")[-1]:
+    safe_name = validate_safe_text(payload.name, "name", allow_newlines=False)
+    safe_email = validate_safe_text(payload.email, "email", allow_newlines=False)
+    if "@" not in safe_email or "." not in safe_email.split("@")[-1]:
         raise HTTPException(status_code=422, detail="Please enter a valid email address.")
+    safe_phone = validate_mobile_number(payload.phone)
+    safe_subject = (
+        validate_safe_text(payload.subject, "subject", allow_newlines=False)
+        if payload.subject.strip()
+        else ""
+    )
+    safe_message = validate_safe_text(payload.message, "message", allow_newlines=True)
 
     with get_db() as db:
         row = db.fetchone(
             """
-            INSERT INTO contact_messages (name, email, subject, message)
-            VALUES (?, ?, ?, ?)
+            INSERT INTO contact_messages (name, email, phone, subject, message)
+            VALUES (?, ?, ?, ?, ?)
             RETURNING id, created_at
             """,
-            (
-                payload.name.strip(),
-                payload.email.strip(),
-                payload.subject.strip(),
-                payload.message.strip(),
-            ),
+            (safe_name, safe_email, safe_phone, safe_subject, safe_message),
         )
 
-    _notify_telegram_contact(
-        payload.name.strip(),
-        payload.email.strip(),
-        payload.subject.strip(),
-        payload.message.strip(),
-    )
+    _notify_telegram_contact(safe_name, safe_email, safe_phone, safe_subject, safe_message)
 
     return {
         "received": True,
@@ -301,8 +310,15 @@ def admin_overview(_: str = Depends(require_admin_api)):
     }
 
 
+@app.post("/api/admin/seed-defaults")
+def admin_sync_defaults(_: str = Depends(require_admin_api)):
+    """Adds any newly introduced default projects or experience rows without touching existing edits."""
+    return sync_default_catalog()
+
+
 @app.put("/api/admin/profile")
 def admin_update_profile(payload: ProfileUpdate, _: str = Depends(require_admin_api)):
+    clean_avatar = validate_avatar_url(payload.avatar_url)
     with get_db() as db:
         db.execute(
             """
@@ -316,6 +332,7 @@ def admin_update_profile(payload: ProfileUpdate, _: str = Depends(require_admin_
                 github_url = ?,
                 linkedin_url = ?,
                 resume_url = ?,
+                avatar_url = ?,
                 boot_lines = ?,
                 default_theme = ?,
                 updated_at = CURRENT_TIMESTAMP
@@ -331,6 +348,7 @@ def admin_update_profile(payload: ProfileUpdate, _: str = Depends(require_admin_
                 payload.github_url.strip(),
                 payload.linkedin_url.strip(),
                 payload.resume_url.strip(),
+                clean_avatar,
                 payload.boot_lines.strip(),
                 payload.default_theme,
             ),
@@ -473,7 +491,6 @@ def admin_delete_message(msg_id: int, _: str = Depends(require_admin_api)):
 
 @app.get("/api/admin/snapshot")
 def admin_download_snapshot(_: str = Depends(require_admin_api)):
-    """Exports portfolio-fallback.json so GitHub Pages always renders instantaneously."""
     data = _build_public_payload()
     return Response(
         content=json.dumps(data, indent=2, default=str),

@@ -13,7 +13,10 @@
         <h1 class="text-base font-bold text-white">Portfolio Admin Panel</h1>
         <p class="text-xs text-slate-400 font-mono">Signed in as {{ admin_user }} · DB: {{ db_engine|upper }}</p>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnSyncDefaults" type="button" class="text-xs font-medium px-3 py-1.5 rounded-lg border border-amber-700 text-amber-300 hover:bg-amber-950 transition">
+          Sync Missing Projects/Exp
+        </button>
         <a href="/api/admin/snapshot" class="text-xs font-medium px-3 py-1.5 rounded-lg border border-emerald-700 text-emerald-300 hover:bg-emerald-950 transition">
           Export Fallback JSON
         </a>
@@ -34,7 +37,7 @@
 
     <!-- Tabs -->
     <div class="flex flex-wrap gap-2 border-b border-slate-800 pb-2">
-      <button data-tab="profile" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-slate-950">Profile &amp; Boot Intro</button>
+      <button data-tab="profile" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-slate-950">Profile &amp; Photo</button>
       <button data-tab="projects" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-slate-300 hover:bg-slate-800">Projects</button>
       <button data-tab="entries" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-slate-300 hover:bg-slate-800">Skills &amp; Experience</button>
       <button data-tab="messages" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-slate-300 hover:bg-slate-800">
@@ -42,9 +45,34 @@
       </button>
     </div>
 
-    <!-- TAB 1: PROFILE -->
+    <!-- TAB 1: PROFILE & PHOTO -->
     <section id="tab-profile" class="bg-slate-900 border border-slate-800 rounded-2xl p-6">
-      <form id="profileForm" class="space-y-4">
+      <form id="profileForm" class="space-y-5">
+        <!-- Profile Picture Uploader -->
+        <div class="flex flex-wrap items-center gap-5 p-4 rounded-xl bg-slate-950 border border-slate-800">
+          <div class="w-20 h-20 rounded-full overflow-hidden border-2 border-emerald-500/70 bg-slate-900 flex items-center justify-center shrink-0">
+            <img id="avatarPreview" alt="Profile Preview" class="w-full h-full object-cover hidden" />
+            <span id="avatarInitials" class="font-mono font-bold text-emerald-400 text-lg">SN</span>
+          </div>
+          <div class="space-y-2 flex-1 min-w-[220px]">
+            <div>
+              <h2 class="text-sm font-semibold text-white">Profile Picture</h2>
+              <p class="text-xs text-slate-400">Auto-cropped and compressed (~25 KB) and stored in PostgreSQL/SQLite so it stays fast and never vanishes on server restarts.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="cursor-pointer px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-semibold text-xs">
+                Upload Photo (JPG/PNG/WebP)
+                <input id="p_avatar_file" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" />
+              </label>
+              <button type="button" id="btnRemoveAvatar" class="px-3 py-1.5 rounded-lg border border-slate-700 text-slate-300 hover:bg-slate-800 text-xs">
+                Remove Photo
+              </button>
+              <span id="avatarSizeInfo" class="text-[11px] font-mono text-slate-400"></span>
+            </div>
+            <input type="hidden" id="p_avatar_url" value="" />
+          </div>
+        </div>
+
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label class="block text-xs text-slate-400 mb-1">Full Name</label>
@@ -83,8 +111,8 @@
           </div>
         </div>
         <div>
-          <label class="block text-xs text-slate-400 mb-1">Resume PDF URL (optional)</label>
-          <input id="p_resume_url" placeholder="https://... or /assets/resume.pdf" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
+          <label class="block text-xs text-slate-400 mb-1">Resume PDF URL (leave blank to use ./assets/Sourjya_Nagori_Resume.pdf)</label>
+          <input id="p_resume_url" placeholder="./assets/Sourjya_Nagori_Resume.pdf" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
         </div>
         <div>
           <label class="block text-xs text-slate-400 mb-1">Bio</label>
@@ -96,7 +124,7 @@
         </div>
         <div class="flex justify-end">
           <button type="submit" class="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-semibold text-sm">
-            Save Profile Changes
+            Save Profile &amp; Photo
           </button>
         </div>
       </form>
@@ -115,9 +143,9 @@
           <input id="pr_tech_stack" required placeholder="Tech Stack (comma separated)" class="rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
           <input id="pr_order" type="number" min="1" value="1" placeholder="Order" class="rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
         </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <input id="pr_github_url" placeholder="GitHub Repo URL" class="rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
-          <input id="pr_live_url" placeholder="Live Demo URL" class="rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
+        <div>
+          <input id="pr_live_url" placeholder="Live Demo URL (optional)" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
+          <input id="pr_github_url" type="hidden" value="" />
         </div>
         <textarea id="pr_summary" rows="2" required placeholder="Short recruiter-friendly summary" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm"></textarea>
         <textarea id="pr_arch" rows="2" placeholder="Architecture & engineering trade-off highlight" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm"></textarea>
@@ -149,8 +177,8 @@
           <input id="en_timeframe" placeholder="Timeframe (e.g. 2024 - Present)" class="rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <input id="en_subtitle" placeholder="Subtitle / Details (e.g. FastAPI, Pytest, SQL)" class="rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
-          <input id="en_description" placeholder="Optional description (for experience items)" class="rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
+          <input id="en_subtitle" placeholder="Company / Subtitle" class="rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
+          <input id="en_description" placeholder="Role achievements / details" class="rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
         </div>
         <div class="flex justify-end">
           <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-semibold text-xs">
@@ -183,8 +211,64 @@
         : "rounded-xl px-4 py-3 text-sm font-medium border bg-emerald-950/70 border-emerald-800 text-emerald-200";
       el.classList.remove("hidden");
       clearTimeout(window._t);
-      window._t = setTimeout(() => el.classList.add("hidden"), 4000);
+      window._t = setTimeout(() => el.classList.add("hidden"), 4500);
     }
+
+    function setAvatarPreview(url) {
+      const img = document.getElementById("avatarPreview");
+      const init = document.getElementById("avatarInitials");
+      document.getElementById("p_avatar_url").value = url || "";
+      if (url) {
+        img.src = url;
+        img.classList.remove("hidden");
+        init.classList.add("hidden");
+      } else {
+        img.src = "";
+        img.classList.add("hidden");
+        init.classList.remove("hidden");
+      }
+    }
+
+    // Center-crop and compress uploaded face photo to 360x360 JPEG (~20-35 KB)
+    document.getElementById("p_avatar_file").addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const size = 360;
+          const canvas = document.createElement("canvas");
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext("2d");
+          const minDim = Math.min(img.width, img.height);
+          const sx = (img.width - minDim) / 2;
+          const sy = (img.height - minDim) / 2;
+          ctx.drawImage(img, sx, sy, minDim, minDim, 0, 0, size, size);
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.84);
+          setAvatarPreview(dataUrl);
+          const kb = Math.round((dataUrl.length * 3) / 4 / 1024);
+          document.getElementById("avatarSizeInfo").textContent = `Ready (~${kb} KB) — click Save Profile & Photo`;
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById("btnRemoveAvatar").addEventListener("click", () => {
+      setAvatarPreview("");
+      document.getElementById("p_avatar_file").value = "";
+      document.getElementById("avatarSizeInfo").textContent = "Photo cleared — click Save Profile & Photo";
+    });
+
+    document.getElementById("btnSyncDefaults").addEventListener("click", async () => {
+      const resp = await fetch("/api/admin/seed-defaults", { method: "POST" });
+      if (!resp.ok) return toast("Could not sync defaults.", true);
+      const res = await resp.json();
+      toast(`Synced: +${res.added_projects} project(s), +${res.added_entries} skill/experience item(s).`);
+      loadAll();
+    });
 
     async function loadAll() {
       const resp = await fetch("/api/admin/overview");
@@ -209,6 +293,7 @@
       document.getElementById("p_bio").value = p.bio || "";
       document.getElementById("p_boot_lines").value = p.boot_lines || "";
       document.getElementById("p_default_theme").value = p.default_theme || "dark";
+      setAvatarPreview(p.avatar_url || "");
     }
 
     function renderProjects() {
@@ -264,6 +349,7 @@
             <div>
               <strong class="text-sm text-white">${esc(m.name)}</strong>
               <span class="text-xs text-emerald-400 ml-2">${esc(m.email)}</span>
+              ${m.phone ? `<span class="text-xs text-sky-400 font-mono ml-2">📞 ${esc(m.phone)}</span>` : ""}
               ${m.subject ? `<span class="text-xs text-slate-400 ml-2">· ${esc(m.subject)}</span>` : ""}
             </div>
             <div class="flex items-center gap-2">
@@ -302,6 +388,7 @@
         github_url: document.getElementById("p_github_url").value,
         linkedin_url: document.getElementById("p_linkedin_url").value,
         resume_url: document.getElementById("p_resume_url").value,
+        avatar_url: document.getElementById("p_avatar_url").value,
         bio: document.getElementById("p_bio").value,
         boot_lines: document.getElementById("p_boot_lines").value,
         default_theme: document.getElementById("p_default_theme").value,
@@ -309,8 +396,12 @@
       const resp = await fetch("/api/admin/profile", {
         method: "PUT", headers: {"Content-Type":"application/json"}, body: JSON.stringify(payload)
       });
-      if (!resp.ok) return toast("Could not save profile.", true);
-      toast("Profile updated.");
+      if (!resp.ok) {
+        const err = await resp.json().catch(() => ({}));
+        return toast(err.detail || "Could not save profile.", true);
+      }
+      document.getElementById("avatarSizeInfo").textContent = "Saved to database.";
+      toast("Profile & photo updated.");
       loadAll();
     });
 

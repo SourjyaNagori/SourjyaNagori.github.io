@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS site_profile (
     github_url          VARCHAR(255) NOT NULL,
     linkedin_url        VARCHAR(255) DEFAULT '',
     resume_url          VARCHAR(255) DEFAULT '',
+    avatar_url          TEXT DEFAULT '',
     boot_lines          TEXT NOT NULL,
     default_theme       VARCHAR(16) DEFAULT 'dark',
     updated_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -43,6 +44,7 @@ CREATE TABLE IF NOT EXISTS contact_messages (
     id                  SERIAL PRIMARY KEY,
     name                VARCHAR(120) NOT NULL,
     email               VARCHAR(255) NOT NULL,
+    phone               VARCHAR(32) DEFAULT '',
     subject             VARCHAR(180) DEFAULT '',
     message             TEXT NOT NULL,
     is_read             BOOLEAN DEFAULT FALSE,
