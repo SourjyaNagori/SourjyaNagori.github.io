@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Portfolio CMS — Admin Panel</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='2' y='2' width='60' height='60' rx='15' fill='%23080c12' stroke='%2310b981' stroke-width='4'/%3E%3Cpath d='M17 22l12 10-12 10' fill='none' stroke='%2310b981' stroke-width='5.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cline x1='33' y1='42' x2='48' y2='42' stroke='%23e8eef5' stroke-width='5.5' stroke-linecap='round'/%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen antialiased">
@@ -243,6 +244,7 @@
           <input id="fs_title" placeholder="Title (optional — auto-fills from domain)" class="rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
           <input id="fs_subtitle" placeholder="Short caption (optional, e.g. Live NSE Analytics)" class="rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
           <select id="fs_mode" class="rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm">
+            <option value="auto">Auto-Detect (Recommended)</option>
             <option value="iframe">Live Embed (Scaled Website)</option>
             <option value="snapshot">Auto Snapshot (For X-Frame Blocked Sites)</option>
           </select>
@@ -682,7 +684,7 @@
       document.getElementById("fs_id").value = "";
       document.getElementById("fullstackForm").reset();
       document.getElementById("fs_active").checked = true;
-      document.getElementById("fs_mode").value = "iframe";
+      document.getElementById("fs_mode").value = "auto";
       document.getElementById("fsFormTitle").textContent = 'Add Live Website to "FullStack Projects" Slider';
       document.getElementById("btnResetFs").classList.add("hidden");
     }
@@ -703,7 +705,14 @@
       window.scrollTo({ top: 0, behavior: "smooth" });
     };
 
-    window.toggleFsSite = async (id) => {
+        window.toggleFsMode = async (id) => {
+      const resp = await fetch(`/api/admin/fullstack-sites/${id}/toggle-mode`, { method: "PATCH" });
+      if (!resp.ok) return toast("Could not switch preview mode.", true);
+      const data = await resp.json();
+      toast(`Preview mode switched to: ${data.preview_mode === "snapshot" ? "Auto Snapshot" : "Live Embed"}.`);
+      loadAll();
+    };
+window.toggleFsSite = async (id) => {
       const resp = await fetch(`/api/admin/fullstack-sites/${id}/toggle`, { method: "PATCH" });
       if (!resp.ok) return toast("Could not update site status.", true);
       const data = await resp.json();

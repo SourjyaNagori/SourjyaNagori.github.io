@@ -186,6 +186,12 @@
     if (!url) return;
 
     if (mode === "snapshot") {
+      const host = url.replace(/^https?:\/\//i, "").split("/")[0];
+      const providers = [
+        `https://s0.wp.com/mshots/v1/${encodeURIComponent(url)}?w=960&h=600`,
+        `https://image.thum.io/get/width/960/crop/600/noanimate/${url}`
+      ];
+      let attempt = 0;
       const img = document.createElement("img");
       img.className = "fs-snap-img";
       img.alt = `${title} live preview`;
@@ -193,7 +199,20 @@
       img.decoding = "async";
       img.referrerPolicy = "no-referrer";
       img.onload = () => vp.classList.add("loaded");
-      img.src = `https://s0.wp.com/mshots/v1/${encodeURIComponent(url)}?w=960&h=600`;
+      img.onerror = () => {
+        attempt += 1;
+        if (attempt < providers.length) {
+          img.src = providers[attempt];
+        } else {
+          img.remove();
+          const card = document.createElement("div");
+          card.className = "fs-fallback-card";
+          card.innerHTML = `<img class="fs-fallback-icon" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=128" alt="" /><div class="fs-fallback-domain">${esc(title)}</div><div class="fs-fallback-note">${esc(host)} · Click to open live</div>`;
+          vp.appendChild(card);
+          vp.classList.add("loaded");
+        }
+      };
+      img.src = providers[0];
       vp.appendChild(img);
     } else {
       const iframe = document.createElement("iframe");

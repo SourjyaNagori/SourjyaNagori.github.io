@@ -50,7 +50,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(
     title="Sourjya Portfolio CMS & API",
     description="Backend API, Contact Inbox, and Admin Panel powering sourjyanagori.github.io",
-    version="1.4.0",
+    version="1.4.1",
     lifespan=lifespan,
 )
 
@@ -99,7 +99,7 @@ class FullstackSitePayload(BaseModel):
     site_url: str = Field(..., min_length=4, max_length=500)
     title: str = Field("", max_length=140)
     subtitle: str = Field("", max_length=200)
-    preview_mode: Literal["iframe", "snapshot"] = "iframe"
+    preview_mode: Literal["auto", "iframe", "snapshot"] = "auto"
     display_order: int = Field(1, ge=1, le=99)
     is_active: bool = True
 
@@ -130,6 +130,31 @@ def _slugify(value: str) -> str:
 
 def _bool_default_true(val: Any) -> bool:
     return True if val is None else bool(val)
+
+def _resolve_preview_mode(site_url: str, requested_mode: str) -> str:
+    """When set to 'auto', checks response headers to detect X-Frame-Options / CSP frame blocks."""
+    if requested_mode in ("iframe", "snapshot"):
+        return requested_mode
+    try:
+        resp = httpx.get(
+            site_url,
+            follow_redirects=True,
+            timeout=4.5,
+            headers={"User-Agent": "Mozilla/5.0 (compatible; PortfolioPreviewCheck/1.0)"},
+        )
+        xfo = (resp.headers.get("x-frame-options") or "").strip().lower()
+        csp = (resp.headers.get("content-security-policy") or "").strip().lower()
+        if xfo in ("deny", "sameorigin") or "deny" in xfo or "sameorigin" in xfo:
+            return "snapshot"
+        if "frame-ancestors" in csp:
+            fa_part = csp.split("frame-ancestors", 1)[1].split(";", 1)[0]
+            if "*" not in fa_part and "sourjyanagori.github.io" not in fa_part:
+                return "snapshot"
+        if resp.status_code >= 400:
+            return "snapshot"
+        return "iframe"
+    except Exception:
+        return "snapshot"
 
 
 def _normalize_profile(profile: dict[str, Any] | None) -> dict[str, Any]:
@@ -538,8 +563,7 @@ def admin_create_fullstack_site(
                 title,
                 clean_url,
                 payload.subtitle.strip(),
-                payload.preview_mode,
-                payload.display_order,
+                _resolve_preview_mode(clean_url, payload.preview_mode),`n                payload.display_order,
                 payload.is_active,
             ),
         )
@@ -569,8 +593,7 @@ def admin_update_fullstack_site(
                 title,
                 clean_url,
                 payload.subtitle.strip(),
-                payload.preview_mode,
-                payload.display_order,
+                _resolve_preview_mode(clean_url, payload.preview_mode),`n                payload.display_order,
                 payload.is_active,
                 site_id,
             ),
@@ -588,6 +611,18 @@ def admin_toggle_fullstack_site(site_id: int, _: str = Depends(require_admin_api
         db.execute("UPDATE fullstack_sites SET is_active = ? WHERE id = ?", (new_state, site_id))
     return {"id": site_id, "is_active": new_state}
 
+
+
+@app.patch("/api/admin/fullstack-sites/{site_id}/toggle-mode")
+def admin_toggle_fullstack_mode(site_id: int, _: str = Depends(require_admin_api)):
+    with get_db() as db:
+        existing = db.fetchone("SELECT id, preview_mode FROM fullstack_sites WHERE id = ?", (site_id,))
+        if not existing:
+            raise HTTPException(status_code=404, detail="Website entry not found")
+        current = existing.get("preview_mode") or "iframe"
+        new_mode = "snapshot" if current == "iframe" else "iframe"
+        db.execute("UPDATE fullstack_sites SET preview_mode = ? WHERE id = ?", (new_mode, site_id))
+    return {"id": site_id, "preview_mode": new_mode}
 
 @app.delete("/api/admin/fullstack-sites/{site_id}")
 def admin_delete_fullstack_site(site_id: int, _: str = Depends(require_admin_api)):
