@@ -933,6 +933,107 @@
     }
   });
 
+
+  /* ---------- CAPTCHA-PROTECTED CONTACT NUMBER REVEAL ---------- */
+  let captchaToken = "";
+  const phoneLockedBox = document.getElementById("phoneLockedBox");
+  const phoneCaptchaForm = document.getElementById("phoneCaptchaForm");
+  const phoneRevealedBox = document.getElementById("phoneRevealedBox");
+  const captchaImg = document.getElementById("captchaImg");
+  const captchaAnswer = document.getElementById("captchaAnswer");
+  const captchaFeedback = document.getElementById("captchaFeedback");
+
+  async function fetchContactCaptcha() {
+    if (!API_BASE) {
+      if (captchaFeedback) {
+        captchaFeedback.className = "captcha-feedback err";
+        captchaFeedback.textContent = "Backend API URL not configured.";
+      }
+      return;
+    }
+    phoneCaptchaForm.classList.remove("hidden");
+    captchaFeedback.className = "captcha-feedback";
+    captchaFeedback.textContent = "Loading verification challenge...";
+    captchaAnswer.value = "";
+    try {
+      const resp = await fetch(`${API_BASE}/api/public/contact-captcha`, { cache: "no-store" });
+      if (!resp.ok) throw new Error("captcha_load_failed");
+      const data = await resp.json();
+      captchaToken = data.token || "";
+      captchaImg.src = data.captcha_image || "";
+      captchaFeedback.textContent = "Solve the math challenge above to reveal Mobile & WhatsApp.";
+      captchaAnswer.focus();
+    } catch (_) {
+      captchaFeedback.className = "captcha-feedback err";
+      captchaFeedback.textContent = "Server is waking up ? wait a few seconds and click Refresh.";
+    }
+  }
+
+  const btnStartCaptcha = document.getElementById("btnStartCaptcha");
+  if (btnStartCaptcha) {
+    btnStartCaptcha.addEventListener("click", fetchContactCaptcha);
+  }
+  const btnRefreshCaptcha = document.getElementById("btnRefreshCaptcha");
+  if (btnRefreshCaptcha) {
+    btnRefreshCaptcha.addEventListener("click", fetchContactCaptcha);
+  }
+  if (phoneCaptchaForm) {
+    phoneCaptchaForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const verifyBtn = document.getElementById("btnVerifyCaptcha");
+      if (!captchaToken) {
+        fetchContactCaptcha();
+        return;
+      }
+      verifyBtn.disabled = true;
+      verifyBtn.textContent = "...";
+      captchaFeedback.className = "captcha-feedback";
+      captchaFeedback.textContent = "Verifying...";
+
+      try {
+        const resp = await fetch(`${API_BASE}/api/public/reveal-contact`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token: captchaToken, answer: captchaAnswer.value.trim() }),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+          captchaFeedback.className = "captcha-feedback err";
+          captchaFeedback.textContent = data.detail || "Verification failed. Try again.";
+          if (resp.status === 400 || resp.status === 422) {
+            setTimeout(fetchContactCaptcha, 900);
+          }
+          return;
+        }
+
+        const chips = [];
+        if (data.mobile_number) {
+          const telHref = data.mobile_number.replace(/[^0-9+]/g, "");
+          chips.push(
+            `<a href="tel:${esc(telHref)}" class="contact-chip"><i class="bi bi-phone-fill icon-phone" aria-hidden="true"></i><span>${esc(data.mobile_number)}</span></a>`
+          );
+        }
+        if (data.whatsapp_number) {
+          const waHref = data.whatsapp_link || `https://wa.me/${data.whatsapp_number.replace(/\D/g, "")}`;
+          chips.push(
+            `<a href="${esc(waHref)}" target="_blank" rel="noopener" class="contact-chip wa"><i class="bi bi-whatsapp icon-whatsapp" aria-hidden="true"></i><span>${esc(data.whatsapp_number)}</span></a>`
+          );
+        }
+
+        phoneRevealedBox.innerHTML = chips.join("");
+        phoneLockedBox.classList.add("hidden");
+        phoneCaptchaForm.classList.add("hidden");
+        phoneRevealedBox.classList.remove("hidden");
+      } catch (_) {
+        captchaFeedback.className = "captcha-feedback err";
+        captchaFeedback.textContent = "Network error while verifying. Please retry.";
+      } finally {
+        verifyBtn.disabled = false;
+        verifyBtn.textContent = "Verify";
+      }
+    });
+  }
+
   /* ---------- INIT ---------- */
   renderQuote();
   syncResumeLinks(DEFAULT_RESUME_URL);

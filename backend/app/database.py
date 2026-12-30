@@ -222,6 +222,8 @@ def init_db(
                 availability_badge  VARCHAR(140) NOT NULL,
                 bio                 TEXT NOT NULL,
                 email               VARCHAR(255) NOT NULL,
+                mobile_number       VARCHAR(32) DEFAULT '',
+                whatsapp_number     VARCHAR(32) DEFAULT '',
                 github_url          VARCHAR(255) NOT NULL,
                 linkedin_url        VARCHAR(255) DEFAULT '',
                 resume_url          VARCHAR(255) DEFAULT '',
@@ -290,6 +292,8 @@ def init_db(
             db.execute(stmt)
 
         _ensure_column(db, "site_profile", "avatar_url", "TEXT DEFAULT ''")
+        _ensure_column(db, "site_profile", "mobile_number", "VARCHAR(32) DEFAULT ''")
+        _ensure_column(db, "site_profile", "whatsapp_number", "VARCHAR(32) DEFAULT ''")
         _ensure_column(db, "site_profile", "bg_image_url", f"TEXT DEFAULT '{DEFAULT_BG_IMAGE_URL}'")
         _ensure_column(db, "site_profile", "bg_opacity", f"INTEGER DEFAULT {DEFAULT_BG_OPACITY}")
         _ensure_column(db, "contact_messages", "phone", "VARCHAR(32) DEFAULT ''")

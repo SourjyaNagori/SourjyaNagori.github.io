@@ -1,7 +1,10 @@
+import base64
 import re
+import secrets
 from urllib.parse import urlparse
 
 from fastapi import HTTPException
+from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 
 MALICIOUS_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("shell shebang or command chaining", re.compile(r"(#!/|;\s*(rm|sh|bash|wget|curl|chmod|chown|python|perl|nc)\b|\|\s*(sh|bash|zsh|powershell)\b|&&|\|\|)", re.I)),
@@ -14,6 +17,7 @@ MALICIOUS_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
 
 PHONE_ALLOWED_RE = re.compile(r"^[0-9+\-\s()]{7,24}$")
 IMAGE_DATA_URI_RE = re.compile(r"^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$")
+CAPTCHA_TTL_SECONDS = 300
 
 
 def validate_safe_text(value: str, field_name: str, allow_newlines: bool = False) -> str:
@@ -60,8 +64,98 @@ def validate_mobile_number(phone: str) -> str:
     return cleaned
 
 
+def validate_optional_phone(phone: str, label: str = "Contact number") -> str:
+    cleaned = phone.strip()
+    if not cleaned:
+        return ""
+    if not PHONE_ALLOWED_RE.match(cleaned):
+        raise HTTPException(
+            status_code=422,
+            detail=f"{label} can only include digits, spaces, +, -, and parentheses.",
+        )
+    digits_only = re.sub(r"\D", "", cleaned)
+    if len(digits_only) < 7 or len(digits_only) > 15:
+        raise HTTPException(
+            status_code=422,
+            detail=f"{label} must contain between 7 and 15 digits.",
+        )
+    return cleaned
+
+
+def format_whatsapp_link(phone: str) -> str:
+    digits = re.sub(r"\D", "", phone or "")
+    if not digits:
+        return ""
+    return f"https://wa.me/{digits}"
+
+
+def generate_contact_captcha(secret_key: str) -> dict[str, object]:
+    """Creates a signed SVG math captcha image (base64 data URI) with subtle visual noise."""
+    a = secrets.randbelow(11) + 9   # 9..19
+    b = secrets.randbelow(8) + 1    # 1..8
+    op = secrets.choice(["+", "-"])
+    answer = a + b if op == "+" else a - b
+
+    expr = f"{a} {op} {b} = ?"
+    chars_svg = []
+    x = 18
+    for ch in expr:
+        if ch == " ":
+            x += 10
+            continue
+        rot = secrets.randbelow(19) - 9
+        y = 30 + (secrets.randbelow(5) - 2)
+        color = "#34d399" if ch in ("+", "-", "=") else "#e8eef5"
+        chars_svg.append(
+            f'<text x="{x}" y="{y}" fill="{color}" font-family="monospace" '
+            f'font-size="21" font-weight="700" transform="rotate({rot} {x} {y})">{ch}</text>'
+        )
+        x += 15
+
+    lines_svg = []
+    for _ in range(3):
+        x1, y1 = secrets.randbelow(45), secrets.randbelow(44)
+        x2, y2 = 120 + secrets.randbelow(50), secrets.randbelow(44)
+        lines_svg.append(
+            f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" '
+            f'stroke="#38bdf8" stroke-opacity="0.32" stroke-width="1.3" />'
+        )
+
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="176" height="46" viewBox="0 0 176 46">'
+        '<rect width="176" height="46" rx="8" fill="#0d1420" stroke="#253447" stroke-width="1.5"/>'
+        + "".join(lines_svg)
+        + "".join(chars_svg)
+        + "</svg>"
+    )
+    b64 = base64.b64encode(svg.encode("utf-8")).decode("ascii")
+
+    serializer = URLSafeTimedSerializer(secret_key, salt="portfolio-contact-captcha")
+    token = serializer.dumps({"ans": str(answer), "n": secrets.token_hex(4)})
+    return {
+        "token": token,
+        "captcha_image": f"data:image/svg+xml;base64,{b64}",
+        "expires_in": CAPTCHA_TTL_SECONDS,
+    }
+
+
+def verify_contact_captcha(token: str, answer: str, secret_key: str) -> None:
+    if not token or not answer.strip():
+        raise HTTPException(status_code=422, detail="Please enter the captcha answer.")
+    serializer = URLSafeTimedSerializer(secret_key, salt="portfolio-contact-captcha")
+    try:
+        data = serializer.loads(token, max_age=CAPTCHA_TTL_SECONDS)
+    except SignatureExpired:
+        raise HTTPException(status_code=400, detail="Captcha expired. Click refresh and try again.")
+    except BadSignature:
+        raise HTTPException(status_code=400, detail="Invalid captcha session. Please refresh.")
+
+    expected = str(data.get("ans") or "")
+    if not secrets.compare_digest(expected, answer.strip()):
+        raise HTTPException(status_code=422, detail="Incorrect captcha answer. Please try again.")
+
+
 def validate_website_url(url: str) -> tuple[str, str]:
-    """Validates an external http/https website URL and returns (normalized_url, host_label)."""
     cleaned = url.strip()
     if not cleaned:
         raise HTTPException(status_code=422, detail="Please enter a live website URL.")

@@ -30,6 +30,10 @@ from app.database import (
     sync_default_catalog,
 )
 from app.security import (
+    format_whatsapp_link,
+    generate_contact_captcha,
+    validate_optional_phone,
+    verify_contact_captcha,
     validate_avatar_url,
     validate_bg_image_url,
     validate_mobile_number,
@@ -52,7 +56,7 @@ _is_prod = get_settings().app_env == "production"
 app = FastAPI(
     title="Sourjya Portfolio CMS & API",
     description="Backend API, Contact Inbox, and Admin Panel powering sourjyanagori.github.io",
-    version="1.4.2",
+    version="1.5.0",
     lifespan=lifespan,
     docs_url=None if _is_prod else "/docs",
     redoc_url=None if _is_prod else "/redoc",
@@ -86,6 +90,8 @@ class ProfileUpdate(BaseModel):
     availability_badge: str = Field(..., min_length=1, max_length=140)
     bio: str = Field(..., min_length=10, max_length=2000)
     email: str = Field(..., min_length=3, max_length=255)
+    mobile_number: str = Field("", max_length=32)
+    whatsapp_number: str = Field("", max_length=32)
     github_url: str = Field("", max_length=255)
     linkedin_url: str = Field("", max_length=255)
     resume_url: str = Field("", max_length=255)
@@ -126,6 +132,11 @@ class SkillExperiencePayload(BaseModel):
     timeframe: str = Field("", max_length=60)
     description: str = Field("", max_length=1000)
     display_order: int = Field(1, ge=1, le=99)
+
+
+class CaptchaRevealRequest(BaseModel):
+    token: str = Field(..., min_length=10, max_length=500)
+    answer: str = Field(..., min_length=1, max_length=16)
 
 
 class ContactSubmission(BaseModel):
@@ -260,9 +271,15 @@ def _build_public_payload() -> dict[str, Any]:
     skills = [e for e in entries if e["entry_type"] == "skill"]
     experience = [e for e in entries if e["entry_type"] == "experience"]
 
+    public_profile = dict(profile)
+    has_mobile = bool(str(public_profile.pop("mobile_number", "") or "").strip())
+    has_whatsapp = bool(str(public_profile.pop("whatsapp_number", "") or "").strip())
+
     return {
         "profile": {
-            **profile,
+            **public_profile,
+            "has_mobile": has_mobile,
+            "has_whatsapp": has_whatsapp,
             "boot_lines_list": boot_list,
         },
         "projects": formatted_projects,
@@ -285,6 +302,30 @@ def health_check():
 @app.get("/api/public/portfolio")
 def get_public_portfolio():
     return _build_public_payload()
+
+
+
+
+@app.get("/api/public/contact-captcha")
+def get_contact_captcha():
+    return generate_contact_captcha(get_settings().secret_key)
+
+
+@app.post("/api/public/reveal-contact")
+def reveal_contact_numbers(payload: CaptchaRevealRequest):
+    verify_contact_captcha(payload.token, payload.answer, get_settings().secret_key)
+    with get_db() as db:
+        row = db.fetchone("SELECT mobile_number, whatsapp_number FROM site_profile WHERE id = 1")
+    mobile = str((row or {}).get("mobile_number") or "").strip()
+    whatsapp = str((row or {}).get("whatsapp_number") or "").strip()
+    if not mobile and not whatsapp:
+        raise HTTPException(status_code=404, detail="Direct contact numbers have not been added yet.")
+    return {
+        "verified": True,
+        "mobile_number": mobile,
+        "whatsapp_number": whatsapp,
+        "whatsapp_link": format_whatsapp_link(whatsapp),
+    }
 
 
 @app.post("/api/public/contact", status_code=201)
@@ -427,6 +468,8 @@ def admin_sync_defaults(_: str = Depends(require_admin_api)):
 def admin_update_profile(payload: ProfileUpdate, _: str = Depends(require_admin_api)):
     clean_avatar = validate_avatar_url(payload.avatar_url)
     clean_bg = validate_bg_image_url(payload.bg_image_url)
+    clean_mobile = validate_optional_phone(payload.mobile_number, "Mobile number")
+    clean_whatsapp = validate_optional_phone(payload.whatsapp_number, "WhatsApp number")
     with get_db() as db:
         db.execute(
             """
@@ -437,6 +480,8 @@ def admin_update_profile(payload: ProfileUpdate, _: str = Depends(require_admin_
                 availability_badge = ?,
                 bio = ?,
                 email = ?,
+                mobile_number = ?,
+                whatsapp_number = ?,
                 github_url = ?,
                 linkedin_url = ?,
                 resume_url = ?,
@@ -455,6 +500,8 @@ def admin_update_profile(payload: ProfileUpdate, _: str = Depends(require_admin_
                 payload.availability_badge.strip(),
                 payload.bio.strip(),
                 payload.email.strip(),
+                clean_mobile,
+                clean_whatsapp,
                 payload.github_url.strip(),
                 payload.linkedin_url.strip(),
                 payload.resume_url.strip(),

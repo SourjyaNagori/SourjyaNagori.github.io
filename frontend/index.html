@@ -19,7 +19,8 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="./styles.css?v=8" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+  <link rel="stylesheet" href="./styles.css?v=9" />
 </head>
 <body>
   <!-- SOBER BLURRED WORKSPACE BACKGROUND + GLASS SCRIM -->
@@ -64,9 +65,7 @@
           <span class="status-dot"></span>
           <span id="apiStatusText">CACHE</span>
         </span>
-        <button id="btnHeaderResume" class="resume-pill-btn" type="button" title="View or download resume">
-          Resume
-        </button>
+        <button id="btnHeaderResume" class="resume-pill-btn" type="button" title="View or download resume"><i class="bi bi-file-earmark-pdf-fill icon-pdf" aria-hidden="true"></i><span>Resume</span></button>
         <button id="btnThemeToggle" class="theme-btn" type="button" aria-label="Switch color theme" title="Switch Light / Dark theme">
           <span id="themeIcon">☀</span>
           <span id="themeLabel">Light</span>
@@ -109,12 +108,11 @@
         <p id="heroBio" class="hero-bio"></p>
 
         <div class="hero-cta">
-          <a href="#projects" class="btn btn-primary">Explore Projects</a>
-          <button id="btnViewResume" type="button" class="btn btn-secondary">View Resume</button>
-          <a id="btnDownloadResume" href="./assets/Sourjya_Nagori_Resume.pdf" download="Sourjya_Nagori_Resume.pdf" class="btn btn-secondary">Download PDF ↓</a>
-          <a href="#contact" class="btn btn-ghost">Contact Me</a>
-          <a id="linkGithub" href="https://github.com/SourjyaNagori" target="_blank" rel="noopener" class="btn btn-ghost">GitHub ↗</a>
-          <a id="linkLinkedin" href="#" target="_blank" rel="noopener" class="btn btn-ghost hidden">LinkedIn ↗</a>
+          <a href="#projects" class="btn btn-primary"><i class="bi bi-layers-fill" aria-hidden="true"></i><span>Explore Projects</span></a>
+          <button id="btnViewResume" type="button" class="btn btn-secondary"><i class="bi bi-file-earmark-pdf-fill icon-pdf" aria-hidden="true"></i><span>View Resume</span></button>
+          <a href="#contact" class="btn btn-ghost"><i class="bi bi-chat-dots-fill icon-contact" aria-hidden="true"></i><span>Contact Me</span></a>
+          <a id="linkGithub" href="https://github.com/SourjyaNagori" target="_blank" rel="noopener" class="btn btn-ghost"><i class="bi bi-github icon-github" aria-hidden="true"></i><span>GitHub</span></a>
+          <a id="linkLinkedin" href="#" target="_blank" rel="noopener" class="btn btn-ghost hidden"><i class="bi bi-linkedin icon-linkedin" aria-hidden="true"></i><span>LinkedIn</span></a>
         </div>
       </div>
 
@@ -221,6 +219,38 @@
             Send a message directly here; it lands straight in my backend inbox.
           </p>
           <div class="contact-meta">
+            <div id="contactPhoneBlock" class="contact-phone-box">
+              <span class="meta-label meta-label-icons">
+                <i class="bi bi-phone-fill icon-phone" aria-hidden="true"></i>
+                <i class="bi bi-whatsapp icon-whatsapp" aria-hidden="true"></i>
+                <span>Mobile &amp; WhatsApp</span>
+              </span>
+
+              <div id="phoneLockedBox" class="phone-locked-row">
+                <span class="masked-num">+91 ????? ?????</span>
+                <button id="btnStartCaptcha" type="button" class="captcha-trigger-btn">
+                  <i class="bi bi-shield-lock-fill" aria-hidden="true"></i>
+                  <span>Verify to View</span>
+                </button>
+              </div>
+
+              <form id="phoneCaptchaForm" class="captcha-box hidden" autocomplete="off">
+                <div class="captcha-img-row">
+                  <img id="captchaImg" class="captcha-img" alt="Security verification math challenge" />
+                  <button id="btnRefreshCaptcha" type="button" class="captcha-icon-btn" title="New captcha" aria-label="Refresh captcha">
+                    <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                  </button>
+                </div>
+                <div class="captcha-input-row">
+                  <input id="captchaAnswer" type="text" inputmode="numeric" required maxlength="10" placeholder="Enter answer" aria-label="Captcha answer" />
+                  <button id="btnVerifyCaptcha" type="submit" class="btn btn-primary btn-sm">Verify</button>
+                </div>
+                <div id="captchaFeedback" class="captcha-feedback" aria-live="polite"></div>
+              </form>
+
+              <div id="phoneRevealedBox" class="revealed-phones hidden"></div>
+            </div>
+
             <div>
               <span class="meta-label">Direct Email</span>
               <a id="contactEmailLink" href="mailto:contact@sourjyanagori.dev" class="meta-value">contact@sourjyanagori.dev</a>
@@ -228,7 +258,7 @@
             <div>
               <span class="meta-label">Resume</span>
               <div class="meta-inline">
-                <button id="btnContactResume" type="button" class="text-link accent-link">View in browser</button>
+                <button id="btnContactResume" type="button" class="text-link accent-link"><i class="bi bi-file-earmark-pdf-fill icon-pdf" aria-hidden="true"></i> View Resume</button>
                 <span class="sep">·</span>
                 <a id="linkContactDownload" href="./assets/Sourjya_Nagori_Resume.pdf" download="Sourjya_Nagori_Resume.pdf" class="text-link accent-link">Download PDF ↓</a>
               </div>
@@ -310,7 +340,7 @@
     </div>
   </div>
 
-  <script src="./config.js?v=8"></script>
-  <script src="./app.js?v=8" defer></script>
+  <script src="./config.js?v=9"></script>
+  <script src="./app.js?v=9" defer></script>
 </body>
 </html>

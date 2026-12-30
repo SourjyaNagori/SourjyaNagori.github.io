@@ -62,3 +62,78 @@ def test_public_portfolio_fullstack_sites_security_and_admin_flow(tmp_path, monk
             assert client.get("/api/public/portfolio").json()["fullstack_sites"] == []
     finally:
         get_settings.cache_clear()
+
+
+def test_captcha_protected_contact_numbers(tmp_path, monkeypatch):
+    from itsdangerous import URLSafeTimedSerializer
+
+    monkeypatch.setenv("DATABASE_URL", "")
+    monkeypatch.setenv("SQLITE_PATH", str(tmp_path / "test_captcha.db"))
+    monkeypatch.setenv("ADMIN_USERNAME", "admin")
+    monkeypatch.setenv("ADMIN_PASSWORD", "test-pass-123")
+    monkeypatch.setenv("SECRET_KEY", "unit-test-captcha-secret")
+    get_settings.cache_clear()
+
+    try:
+        with TestClient(app) as client:
+            client.post(
+                "/admin/login",
+                data={"username": "admin", "password": "test-pass-123"},
+                follow_redirects=False,
+            )
+            p = client.get("/api/admin/overview").json()["profile"]
+            upd = client.put(
+                "/api/admin/profile",
+                json={
+                    "full_name": p["full_name"],
+                    "role_title": p["role_title"],
+                    "location": p["location"],
+                    "availability_badge": p["availability_badge"],
+                    "bio": p["bio"],
+                    "email": p["email"],
+                    "mobile_number": "+91 98765 43210",
+                    "whatsapp_number": "+91 98765 00001",
+                    "github_url": p["github_url"],
+                    "linkedin_url": p["linkedin_url"],
+                    "resume_url": p["resume_url"],
+                    "avatar_url": p["avatar_url"],
+                    "bg_image_url": p["bg_image_url"],
+                    "bg_opacity": p["bg_opacity"],
+                    "boot_lines": p["boot_lines"],
+                    "default_theme": "dark",
+                },
+            )
+            assert upd.status_code == 200
+
+            # Public portfolio must NOT leak raw phone numbers
+            pub = client.get("/api/public/portfolio").json()["profile"]
+            assert "mobile_number" not in pub
+            assert "whatsapp_number" not in pub
+            assert pub["has_mobile"] is True
+            assert pub["has_whatsapp"] is True
+
+            # Fetch signed SVG captcha
+            cap = client.get("/api/public/contact-captcha").json()
+            assert cap["captcha_image"].startswith("data:image/svg+xml;base64,")
+
+            # Wrong answer is rejected
+            bad = client.post(
+                "/api/public/reveal-contact",
+                json={"token": cap["token"], "answer": "9999"},
+            )
+            assert bad.status_code == 422
+
+            # Correct answer reveals both numbers and wa.me link
+            s = URLSafeTimedSerializer("unit-test-captcha-secret", salt="portfolio-contact-captcha")
+            expected = s.loads(cap["token"])["ans"]
+            ok = client.post(
+                "/api/public/reveal-contact",
+                json={"token": cap["token"], "answer": expected},
+            )
+            assert ok.status_code == 200
+            body = ok.json()
+            assert body["mobile_number"] == "+91 98765 43210"
+            assert body["whatsapp_number"] == "+91 98765 00001"
+            assert body["whatsapp_link"] == "https://wa.me/919876500001"
+    finally:
+        get_settings.cache_clear()

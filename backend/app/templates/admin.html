@@ -166,6 +166,23 @@
             <input id="p_linkedin_url" placeholder="https://linkedin.com/in/..." class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
           </div>
         </div>
+                <div class="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+          <div>
+            <h2 class="text-sm font-semibold text-white">Direct Contact Numbers (Captcha-Protected)</h2>
+            <p class="text-xs text-slate-400">Hidden from HTML &amp; public JSON to block spam bots. Visitors must solve a captcha on your site to view these numbers.</p>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Mobile Number (Call)</label>
+              <input id="p_mobile_number" placeholder="+91 98765 43210" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-sm font-mono" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">WhatsApp Number (Include country code for wa.me link)</label>
+              <input id="p_whatsapp_number" placeholder="+91 98765 43210" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-sm font-mono" />
+            </div>
+          </div>
+        </div>
+
         <div>
           <label class="block text-xs text-slate-400 mb-1">Resume PDF URL (leave blank to use ./assets/Sourjya_Nagori_Resume.pdf)</label>
           <input id="p_resume_url" placeholder="./assets/Sourjya_Nagori_Resume.pdf" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
@@ -446,6 +463,8 @@
       document.getElementById("p_location").value = p.location || "";
       document.getElementById("p_availability_badge").value = p.availability_badge || "";
       document.getElementById("p_email").value = p.email || "";
+      document.getElementById("p_mobile_number").value = p.mobile_number || "";
+      document.getElementById("p_whatsapp_number").value = p.whatsapp_number || "";
       document.getElementById("p_github_url").value = p.github_url || "";
       document.getElementById("p_linkedin_url").value = p.linkedin_url || "";
       document.getElementById("p_resume_url").value = p.resume_url || "";
@@ -590,6 +609,8 @@
         location: document.getElementById("p_location").value,
         availability_badge: document.getElementById("p_availability_badge").value,
         email: document.getElementById("p_email").value,
+        mobile_number: document.getElementById("p_mobile_number").value,
+        whatsapp_number: document.getElementById("p_whatsapp_number").value,
         github_url: document.getElementById("p_github_url").value,
         linkedin_url: document.getElementById("p_linkedin_url").value,
         resume_url: document.getElementById("p_resume_url").value,

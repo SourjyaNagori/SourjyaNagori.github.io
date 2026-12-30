@@ -1049,3 +1049,136 @@ code { font-family: var(--font-mono); font-size: 0.88em; }
   font-size: 11px;
   color: #9eb0c6;
 }
+
+/* COLORED BOOTSTRAP ICONS & CAPTCHA REVEAL */
+.btn { gap: 7px; }
+.resume-pill-btn { gap: 6px; }
+.icon-pdf { color: #fa0f00; font-size: 1.05em; }
+.icon-github { color: #f8fafc; font-size: 1.05em; }
+[data-theme="light"] .icon-github { color: #181717; }
+.icon-linkedin { color: #0a66c2; font-size: 1.05em; }
+.icon-contact { color: #38bdf8; font-size: 1.02em; }
+.icon-phone { color: #38bdf8; }
+.icon-whatsapp { color: #25d366; }
+
+.contact-phone-box {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--surface);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--border);
+  display: grid;
+  gap: 10px;
+}
+.meta-label-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.phone-locked-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.masked-num {
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
+}
+.captcha-trigger-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.14s ease, opacity 0.15s ease;
+}
+.captcha-trigger-btn:hover { transform: translateY(-1px); opacity: 0.92; }
+
+.captcha-box {
+  display: grid;
+  gap: 9px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border);
+}
+.captcha-img-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.captcha-img {
+  height: 44px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #0d1420;
+  display: block;
+}
+.captcha-icon-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.captcha-icon-btn:hover { border-color: var(--accent); color: var(--accent); }
+.captcha-input-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.captcha-input-row input {
+  flex: 1;
+  min-width: 110px;
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 10px;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+.captcha-input-row input:focus { outline: none; border-color: var(--accent); }
+.captcha-feedback {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.captcha-feedback.err { color: var(--danger); }
+.captcha-feedback.ok { color: var(--accent); }
+
+.revealed-phones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.contact-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 11px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+  transition: border-color 0.16s ease, transform 0.14s ease;
+}
+.contact-chip:hover { border-color: var(--accent); transform: translateY(-1px); }
+.contact-chip.wa:hover { border-color: #25d366; }

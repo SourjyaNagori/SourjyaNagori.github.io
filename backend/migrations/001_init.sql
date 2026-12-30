@@ -6,6 +6,8 @@ CREATE TABLE IF NOT EXISTS site_profile (
     availability_badge  VARCHAR(140) NOT NULL,
     bio                 TEXT NOT NULL,
     email               VARCHAR(255) NOT NULL,
+    mobile_number       VARCHAR(32) DEFAULT '',
+    whatsapp_number     VARCHAR(32) DEFAULT '',
     github_url          VARCHAR(255) NOT NULL,
     linkedin_url        VARCHAR(255) DEFAULT '',
     resume_url          VARCHAR(255) DEFAULT '',
