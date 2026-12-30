@@ -47,11 +47,16 @@ async def lifespan(_: FastAPI):
     yield
 
 
+_is_prod = get_settings().app_env == "production"
+
 app = FastAPI(
     title="Sourjya Portfolio CMS & API",
     description="Backend API, Contact Inbox, and Admin Panel powering sourjyanagori.github.io",
-    version="1.4.1",
+    version="1.4.2",
     lifespan=lifespan,
+    docs_url=None if _is_prod else "/docs",
+    redoc_url=None if _is_prod else "/redoc",
+    openapi_url=None if _is_prod else "/openapi.json",
 )
 
 app.add_middleware(
@@ -63,6 +68,15 @@ app.add_middleware(
 )
 
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    return response
+
 
 
 class ProfileUpdate(BaseModel):

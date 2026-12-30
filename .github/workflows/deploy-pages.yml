@@ -25,12 +25,69 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build hardened static bundle (minify, inline, remove standalone assets)
+        run: |
+          rm -rf _site
+          cp -r frontend _site
+          npx --yes esbuild frontend/styles.css --minify --outfile=_site/_styles.min.css
+          npx --yes esbuild frontend/config.js --minify --outfile=_site/_config.min.js
+          npx --yes esbuild frontend/app.js --minify --outfile=_site/_app.min.js
+          python3 - <<'PY'
+          import json, pathlib, re
+
+          site = pathlib.Path("_site")
+          html = (site / "index.html").read_text(encoding="utf-8")
+          css = (site / "_styles.min.css").read_text(encoding="utf-8")
+          cfg = (site / "_config.min.js").read_text(encoding="utf-8")
+          app = (site / "_app.min.js").read_text(encoding="utf-8")
+          fallback_raw = (site / "portfolio-fallback.json").read_text(encoding="utf-8")
+          fallback_min = json.dumps(json.loads(fallback_raw), separators=(",", ":"))
+
+          def safe_js(code: str) -> str:
+              return code.replace("</script", "<\\/script")
+
+          html = re.sub(
+              r'<link\s+rel="stylesheet"\s+href="\./styles\.css[^"]*"\s*/?>',
+              lambda _: f"<style>{css}</style>",
+              html,
+          )
+          html = re.sub(
+              r'<script\s+src="\./config\.js[^"]*"></script>',
+              lambda _: f"<script>window.__PORTFOLIO_FALLBACK__={safe_js(fallback_min)};{safe_js(cfg)}</script>",
+              html,
+          )
+          html = re.sub(
+              r'<script\s+src="\./app\.js[^"]*"[^>]*></script>',
+              lambda _: f"<script>{safe_js(app)}</script>",
+              html,
+          )
+          (site / "index.html").write_text(html, encoding="utf-8")
+
+          for fname in [
+              "styles.css",
+              "config.js",
+              "app.js",
+              "portfolio-fallback.json",
+              "_styles.min.css",
+              "_config.min.js",
+              "_app.min.js",
+          ]:
+              target = site / fname
+              if target.exists():
+                  target.unlink()
+          PY
       - name: Setup Pages
         uses: actions/configure-pages@v5
-      - name: Upload frontend artifact
+      - name: Upload hardened site artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: ./frontend
+          path: ./_site
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

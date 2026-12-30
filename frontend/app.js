@@ -6,6 +6,25 @@
   const DEFAULT_BG_URL = "https://images.stockcake.com/public/3/e/6/3e620922-bc4d-4e6a-8c59-1c97fee798f2/dark-theme-coding-stockcake.jpg";
   const CLIENT_UNSAFE_RE = /(<|>|#!\/|\$\([^)]+\)|`[^`]+`|&&|\|\||;\s*(rm|sh|bash|wget|curl|chmod)\b|\/bin\/(ba)?sh|powershell|cmd\.exe|javascript:|eval\s*\(|exec\s*\(|union\s+select|drop\s+table)/i;
 
+  /* ---------- CASUAL VIEW-SOURCE & CONTEXT-MENU DETERRENT ---------- */
+  document.addEventListener("contextmenu", (e) => {
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
+    if (tag !== "input" && tag !== "textarea") {
+      e.preventDefault();
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    const key = (e.key || "").toLowerCase();
+    const ctrlOrCmd = e.ctrlKey || e.metaKey;
+    const isDevTools =
+      e.key === "F12" ||
+      (ctrlOrCmd && e.shiftKey && (key === "i" || key === "j" || key === "c")) ||
+      (ctrlOrCmd && (key === "u" || key === "s"));
+    if (isDevTools) {
+      e.preventDefault();
+    }
+  });
+
   const DEV_QUOTES = [
     { text: "Simplicity is prerequisite for reliability.", author: "Edsger W. Dijkstra" },
     { text: "Make it work, make it right, make it fast.", author: "Kent Beck" },
@@ -188,32 +207,60 @@
     if (mode === "snapshot") {
       const host = url.replace(/^https?:\/\//i, "").split("/")[0];
       const providers = [
-        `https://s0.wp.com/mshots/v1/${encodeURIComponent(url)}?w=960&h=600`,
-        `https://image.thum.io/get/width/960/crop/600/noanimate/${url}`
+        `https://api.microlink.io/?url=${encodeURIComponent(url)}&screenshot=true&meta=false&embed=screenshot.url`,
+        `https://image.thum.io/get/width/1200/crop/750/noanimate/${url}`
       ];
       let attempt = 0;
+      let settled = false;
+      let failTimer = null;
+
+      const showDomainCard = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(failTimer);
+        const existing = vp.querySelector(".fs-snap-img");
+        if (existing) existing.remove();
+        const card = document.createElement("div");
+        card.className = "fs-fallback-card";
+        card.innerHTML = `<img class="fs-fallback-icon" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=128" alt="" /><div class="fs-fallback-domain">${esc(title)}</div><div class="fs-fallback-note">${esc(host)} · Click to open live</div>`;
+        vp.appendChild(card);
+        vp.classList.add("loaded");
+      };
+
       const img = document.createElement("img");
       img.className = "fs-snap-img";
       img.alt = `${title} live preview`;
       img.loading = "lazy";
       img.decoding = "async";
       img.referrerPolicy = "no-referrer";
-      img.onload = () => vp.classList.add("loaded");
-      img.onerror = () => {
+
+      const tryNext = () => {
+        if (settled) return;
+        clearTimeout(failTimer);
         attempt += 1;
         if (attempt < providers.length) {
           img.src = providers[attempt];
+          failTimer = setTimeout(tryNext, 9000);
         } else {
-          img.remove();
-          const card = document.createElement("div");
-          card.className = "fs-fallback-card";
-          card.innerHTML = `<img class="fs-fallback-icon" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=128" alt="" /><div class="fs-fallback-domain">${esc(title)}</div><div class="fs-fallback-note">${esc(host)} · Click to open live</div>`;
-          vp.appendChild(card);
-          vp.classList.add("loaded");
+          showDomainCard();
         }
       };
+
+      img.onload = () => {
+        if (settled) return;
+        if (img.naturalWidth < 120 || img.naturalHeight < 80) {
+          tryNext();
+          return;
+        }
+        settled = true;
+        clearTimeout(failTimer);
+        vp.classList.add("loaded");
+      };
+      img.onerror = tryNext;
+
       img.src = providers[0];
       vp.appendChild(img);
+      failTimer = setTimeout(tryNext, 9000);
     } else {
       const iframe = document.createElement("iframe");
       iframe.className = "fs-frame";
@@ -227,7 +274,6 @@
       vp.appendChild(iframe);
       scaleIframeViewport(vp);
       if (fsResizeObserver) fsResizeObserver.observe(vp);
-      // Soft fallback reveal in case a site loads slowly
       setTimeout(() => vp.classList.add("loaded"), 5500);
     }
   }
@@ -696,17 +742,25 @@
 
   /* ---------- STALE-WHILE-REVALIDATE DATA LOADER ---------- */
   async function loadPortfolioData() {
-    try {
-      const res = await fetch("./portfolio-fallback.json", { cache: "no-store" });
-      if (res.ok) {
-        const fallback = await res.json();
-        renderPortfolio(fallback);
-        runBootIntro(fallback.profile && fallback.profile.boot_lines_list);
-      } else {
+    if (window.__PORTFOLIO_FALLBACK__) {
+      renderPortfolio(window.__PORTFOLIO_FALLBACK__);
+      runBootIntro(
+        window.__PORTFOLIO_FALLBACK__.profile &&
+        window.__PORTFOLIO_FALLBACK__.profile.boot_lines_list
+      );
+    } else {
+      try {
+        const res = await fetch("./portfolio-fallback.json", { cache: "no-store" });
+        if (res.ok) {
+          const fallback = await res.json();
+          renderPortfolio(fallback);
+          runBootIntro(fallback.profile && fallback.profile.boot_lines_list);
+        } else {
+          runBootIntro([]);
+        }
+      } catch (_) {
         runBootIntro([]);
       }
-    } catch (_) {
-      runBootIntro([]);
     }
 
     if (!API_BASE) return;
@@ -723,7 +777,7 @@
         document.getElementById("apiStatusText").textContent = "API 200 OK";
       }
     } catch (_) {
-      // Silently keep instant static fallback rendered
+      // Keep rendered snapshot if backend is asleep
     } finally {
       clearTimeout(timer);
     }
