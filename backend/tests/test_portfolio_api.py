@@ -139,7 +139,6 @@ def test_captcha_protected_contact_numbers(tmp_path, monkeypatch):
         get_settings.cache_clear()
 
 
-
 def test_admin_resume_pdf_upload_serve_and_delete(tmp_path, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "")
     monkeypatch.setenv("SQLITE_PATH", str(tmp_path / "test_resume.db"))
@@ -159,19 +158,12 @@ def test_admin_resume_pdf_upload_serve_and_delete(tmp_path, monkeypatch):
             # Reject spoofed non-PDF file
             bad = client.post(
                 "/api/admin/resume",
-                files={"file": ("evil.pdf", b"#!/bin/bash
-rm -rf /", "application/pdf")},
+                files={"file": ("evil.pdf", b"#!/bin/bash\nrm -rf /", "application/pdf")},
             )
             assert bad.status_code == 422
 
             # Upload valid PDF
-            sample_pdf = b"%PDF-1.4
-1 0 obj
-<<>>
-endobj
-trailer
-<<>>
-%%EOF"
+            sample_pdf = b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF"
             up = client.post(
                 "/api/admin/resume",
                 files={"file": ("Sourjya_Resume_2027.pdf", sample_pdf, "application/pdf")},
