@@ -1,0 +1,50 @@
+CREATE TABLE IF NOT EXISTS site_profile (
+    id                  INTEGER PRIMARY KEY,
+    full_name           VARCHAR(120) NOT NULL,
+    role_title          VARCHAR(160) NOT NULL,
+    location            VARCHAR(120) NOT NULL,
+    availability_badge  VARCHAR(140) NOT NULL,
+    bio                 TEXT NOT NULL,
+    email               VARCHAR(255) NOT NULL,
+    github_url          VARCHAR(255) NOT NULL,
+    linkedin_url        VARCHAR(255) DEFAULT '',
+    resume_url          VARCHAR(255) DEFAULT '',
+    boot_lines          TEXT NOT NULL,
+    default_theme       VARCHAR(16) DEFAULT 'dark',
+    updated_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS projects (
+    id                  SERIAL PRIMARY KEY,
+    title               VARCHAR(140) NOT NULL,
+    slug                VARCHAR(140) UNIQUE NOT NULL,
+    summary             TEXT NOT NULL,
+    architecture_note   TEXT DEFAULT '',
+    tech_stack          VARCHAR(255) NOT NULL,
+    github_url          VARCHAR(255) DEFAULT '',
+    live_url            VARCHAR(255) DEFAULT '',
+    display_order       INTEGER DEFAULT 1,
+    is_featured         BOOLEAN DEFAULT TRUE,
+    created_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS skills_experience (
+    id                  SERIAL PRIMARY KEY,
+    entry_type          VARCHAR(24) NOT NULL,
+    category            VARCHAR(60) NOT NULL,
+    title               VARCHAR(140) NOT NULL,
+    subtitle            VARCHAR(160) DEFAULT '',
+    timeframe           VARCHAR(60) DEFAULT '',
+    description         TEXT DEFAULT '',
+    display_order       INTEGER DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS contact_messages (
+    id                  SERIAL PRIMARY KEY,
+    name                VARCHAR(120) NOT NULL,
+    email               VARCHAR(255) NOT NULL,
+    subject             VARCHAR(180) DEFAULT '',
+    message             TEXT NOT NULL,
+    is_read             BOOLEAN DEFAULT FALSE,
+    created_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);

@@ -1,0 +1,482 @@
+from contextlib import asynccontextmanager
+import json
+from pathlib import Path
+import re
+from typing import Any, Literal
+
+from fastapi import Cookie, Depends, FastAPI, Form, HTTPException, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.templating import Jinja2Templates
+import httpx
+from pydantic import BaseModel, Field
+
+from app.auth import (
+    SESSION_COOKIE_NAME,
+    SESSION_MAX_AGE_SECONDS,
+    create_session_token,
+    read_session_token,
+    require_admin_api,
+    verify_admin_credentials,
+)
+from app.config import get_settings
+from app.database import get_db, get_db_engine_name, init_db, seed_initial_content
+
+BASE_DIR = Path(__file__).resolve().parent
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    init_db()
+    seed_initial_content()
+    yield
+
+
+app = FastAPI(
+    title="Sourjya Portfolio CMS & API",
+    description="Backend API, Contact Inbox, and Admin Panel powering sourjyanagori.github.io",
+    version="1.0.0",
+    lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=get_settings().cors_origins_list(),
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type"],
+)
+
+templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+
+
+class ProfileUpdate(BaseModel):
+    full_name: str = Field(..., min_length=1, max_length=120)
+    role_title: str = Field(..., min_length=1, max_length=160)
+    location: str = Field(..., min_length=1, max_length=120)
+    availability_badge: str = Field(..., min_length=1, max_length=140)
+    bio: str = Field(..., min_length=10, max_length=2000)
+    email: str = Field(..., min_length=3, max_length=255)
+    github_url: str = Field("", max_length=255)
+    linkedin_url: str = Field("", max_length=255)
+    resume_url: str = Field("", max_length=255)
+    boot_lines: str = Field(..., min_length=1, max_length=1500)
+    default_theme: Literal["dark", "light"] = "dark"
+
+
+class ProjectPayload(BaseModel):
+    title: str = Field(..., min_length=1, max_length=140)
+    slug: str = Field("", max_length=140)
+    summary: str = Field(..., min_length=5, max_length=1000)
+    architecture_note: str = Field("", max_length=1000)
+    tech_stack: str = Field(..., min_length=1, max_length=255)
+    github_url: str = Field("", max_length=255)
+    live_url: str = Field("", max_length=255)
+    display_order: int = Field(1, ge=1, le=99)
+    is_featured: bool = True
+
+
+class SkillExperiencePayload(BaseModel):
+    entry_type: Literal["skill", "experience"]
+    category: str = Field(..., min_length=1, max_length=60)
+    title: str = Field(..., min_length=1, max_length=140)
+    subtitle: str = Field("", max_length=160)
+    timeframe: str = Field("", max_length=60)
+    description: str = Field("", max_length=1000)
+    display_order: int = Field(1, ge=1, le=99)
+
+
+class ContactSubmission(BaseModel):
+    name: str = Field(..., min_length=2, max_length=120)
+    email: str = Field(..., min_length=5, max_length=255)
+    subject: str = Field("", max_length=180)
+    message: str = Field(..., min_length=5, max_length=3000)
+    website: str = ""  # Hidden honeypot field to silently reject bots
+
+
+def _slugify(value: str) -> str:
+    clean = re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")
+    return clean or "project"
+
+
+def _notify_telegram_contact(name: str, email: str, subject: str, message: str) -> None:
+    settings = get_settings()
+    if not settings.telegram_bot_token or not settings.telegram_chat_id:
+        return
+    text = (
+        f"New Portfolio Inquiry\n"
+        f"From: {name} ({email})\n"
+        f"Subject: {subject or 'General Inquiry'}\n\n"
+        f"{message[:800]}"
+    )
+    try:
+        httpx.post(
+            f"https://api.telegram.org/bot{settings.telegram_bot_token}/sendMessage",
+            json={"chat_id": settings.telegram_chat_id, "text": text},
+            timeout=8.0,
+        )
+    except Exception:
+        pass
+
+
+def _build_public_payload() -> dict[str, Any]:
+    with get_db() as db:
+        profile = db.fetchone("SELECT * FROM site_profile WHERE id = 1")
+        projects = db.fetchall(
+            """
+            SELECT * FROM projects
+            WHERE is_featured = TRUE
+            ORDER BY display_order ASC, id ASC
+            """
+        )
+        entries = db.fetchall(
+            """
+            SELECT * FROM skills_experience
+            ORDER BY display_order ASC, id ASC
+            """
+        )
+
+    boot_list = [
+        line.strip()
+        for line in str((profile or {}).get("boot_lines") or "").splitlines()
+        if line.strip()
+    ]
+    formatted_projects = [
+        {
+            **p,
+            "is_featured": bool(p["is_featured"]),
+            "tech_list": [t.strip() for t in str(p["tech_stack"]).split(",") if t.strip()],
+        }
+        for p in projects
+    ]
+    skills = [e for e in entries if e["entry_type"] == "skill"]
+    experience = [e for e in entries if e["entry_type"] == "experience"]
+
+    return {
+        "profile": {
+            **(profile or {}),
+            "boot_lines_list": boot_list,
+        },
+        "projects": formatted_projects,
+        "skills": skills,
+        "experience": experience,
+    }
+
+
+# ---------- PUBLIC ENDPOINTS ----------
+
+@app.get("/")
+def root_redirect():
+    return RedirectResponse(url="/admin", status_code=302)
+
+
+@app.get("/health")
+def health_check():
+    return {"status": "ok", "database_engine": get_db_engine_name()}
+
+
+@app.get("/api/public/portfolio")
+def get_public_portfolio():
+    """Single fast JSON payload consumed by sourjyanagori.github.io."""
+    return _build_public_payload()
+
+
+@app.post("/api/public/contact", status_code=201)
+def submit_contact_message(payload: ContactSubmission):
+    # Honeypot triggered by automated spam bots: pretend success without saving
+    if payload.website.strip():
+        return {"received": True, "message": "Thank you for reaching out."}
+
+    if "@" not in payload.email or "." not in payload.email.split("@")[-1]:
+        raise HTTPException(status_code=422, detail="Please enter a valid email address.")
+
+    with get_db() as db:
+        row = db.fetchone(
+            """
+            INSERT INTO contact_messages (name, email, subject, message)
+            VALUES (?, ?, ?, ?)
+            RETURNING id, created_at
+            """,
+            (
+                payload.name.strip(),
+                payload.email.strip(),
+                payload.subject.strip(),
+                payload.message.strip(),
+            ),
+        )
+
+    _notify_telegram_contact(
+        payload.name.strip(),
+        payload.email.strip(),
+        payload.subject.strip(),
+        payload.message.strip(),
+    )
+
+    return {
+        "received": True,
+        "id": int(row["id"]),
+        "message": "Message received. I will get back to you soon.",
+    }
+
+
+# ---------- ADMIN HTML PAGES ----------
+
+@app.get("/admin/login", response_class=HTMLResponse)
+def admin_login_page(request: Request, error: str = ""):
+    return templates.TemplateResponse(
+        request=request,
+        name="login.html",
+        context={"error": error},
+    )
+
+
+@app.post("/admin/login")
+def admin_login_submit(
+    request: Request,
+    username: str = Form(...),
+    password: str = Form(...),
+):
+    if not verify_admin_credentials(username, password):
+        return templates.TemplateResponse(
+            request=request,
+            name="login.html",
+            context={"error": "Invalid username or password."},
+            status_code=401,
+        )
+
+    token = create_session_token(username.strip())
+    resp = RedirectResponse(url="/admin", status_code=303)
+    resp.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=token,
+        httponly=True,
+        samesite="lax",
+        secure=get_settings().app_env == "production",
+        max_age=SESSION_MAX_AGE_SECONDS,
+    )
+    return resp
+
+
+@app.post("/admin/logout")
+def admin_logout():
+    resp = RedirectResponse(url="/admin/login", status_code=303)
+    resp.delete_cookie(SESSION_COOKIE_NAME)
+    return resp
+
+
+@app.get("/admin", response_class=HTMLResponse)
+def admin_dashboard_page(
+    request: Request,
+    portfolio_admin_session: str | None = Cookie(default=None),
+):
+    admin_user = read_session_token(portfolio_admin_session)
+    if not admin_user:
+        return RedirectResponse(url="/admin/login", status_code=302)
+
+    return templates.TemplateResponse(
+        request=request,
+        name="admin.html",
+        context={
+            "admin_user": admin_user,
+            "db_engine": get_db_engine_name(),
+        },
+    )
+
+
+# ---------- PROTECTED ADMIN API ----------
+
+@app.get("/api/admin/overview")
+def admin_overview(_: str = Depends(require_admin_api)):
+    with get_db() as db:
+        profile = db.fetchone("SELECT * FROM site_profile WHERE id = 1")
+        projects = db.fetchall("SELECT * FROM projects ORDER BY display_order ASC, id ASC")
+        entries = db.fetchall("SELECT * FROM skills_experience ORDER BY entry_type ASC, display_order ASC, id ASC")
+        messages = db.fetchall("SELECT * FROM contact_messages ORDER BY created_at DESC, id DESC LIMIT 100")
+
+    return {
+        "profile": profile,
+        "projects": [{**p, "is_featured": bool(p["is_featured"])} for p in projects],
+        "entries": entries,
+        "messages": [{**m, "is_read": bool(m["is_read"])} for m in messages],
+    }
+
+
+@app.put("/api/admin/profile")
+def admin_update_profile(payload: ProfileUpdate, _: str = Depends(require_admin_api)):
+    with get_db() as db:
+        db.execute(
+            """
+            UPDATE site_profile
+            SET full_name = ?,
+                role_title = ?,
+                location = ?,
+                availability_badge = ?,
+                bio = ?,
+                email = ?,
+                github_url = ?,
+                linkedin_url = ?,
+                resume_url = ?,
+                boot_lines = ?,
+                default_theme = ?,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE id = 1
+            """,
+            (
+                payload.full_name.strip(),
+                payload.role_title.strip(),
+                payload.location.strip(),
+                payload.availability_badge.strip(),
+                payload.bio.strip(),
+                payload.email.strip(),
+                payload.github_url.strip(),
+                payload.linkedin_url.strip(),
+                payload.resume_url.strip(),
+                payload.boot_lines.strip(),
+                payload.default_theme,
+            ),
+        )
+    return {"saved": True}
+
+
+@app.post("/api/admin/projects", status_code=201)
+def admin_create_project(payload: ProjectPayload, _: str = Depends(require_admin_api)):
+    slug = _slugify(payload.slug or payload.title)
+    with get_db() as db:
+        exists = db.fetchone("SELECT id FROM projects WHERE slug = ?", (slug,))
+        if exists:
+            raise HTTPException(status_code=409, detail=f"Project slug '{slug}' already exists.")
+        row = db.fetchone(
+            """
+            INSERT INTO projects (
+                title, slug, summary, architecture_note, tech_stack,
+                github_url, live_url, display_order, is_featured
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            RETURNING *
+            """,
+            (
+                payload.title.strip(),
+                slug,
+                payload.summary.strip(),
+                payload.architecture_note.strip(),
+                payload.tech_stack.strip(),
+                payload.github_url.strip(),
+                payload.live_url.strip(),
+                payload.display_order,
+                payload.is_featured,
+            ),
+        )
+    return row
+
+
+@app.put("/api/admin/projects/{project_id}")
+def admin_update_project(
+    project_id: int,
+    payload: ProjectPayload,
+    _: str = Depends(require_admin_api),
+):
+    slug = _slugify(payload.slug or payload.title)
+    with get_db() as db:
+        existing = db.fetchone("SELECT id FROM projects WHERE id = ?", (project_id,))
+        if not existing:
+            raise HTTPException(status_code=404, detail="Project not found")
+        db.execute(
+            """
+            UPDATE projects
+            SET title = ?, slug = ?, summary = ?, architecture_note = ?,
+                tech_stack = ?, github_url = ?, live_url = ?,
+                display_order = ?, is_featured = ?
+            WHERE id = ?
+            """,
+            (
+                payload.title.strip(),
+                slug,
+                payload.summary.strip(),
+                payload.architecture_note.strip(),
+                payload.tech_stack.strip(),
+                payload.github_url.strip(),
+                payload.live_url.strip(),
+                payload.display_order,
+                payload.is_featured,
+                project_id,
+            ),
+        )
+    return {"saved": True, "id": project_id}
+
+
+@app.delete("/api/admin/projects/{project_id}")
+def admin_delete_project(project_id: int, _: str = Depends(require_admin_api)):
+    with get_db() as db:
+        existing = db.fetchone("SELECT id FROM projects WHERE id = ?", (project_id,))
+        if not existing:
+            raise HTTPException(status_code=404, detail="Project not found")
+        db.execute("DELETE FROM projects WHERE id = ?", (project_id,))
+    return {"deleted": True, "id": project_id}
+
+
+@app.post("/api/admin/entries", status_code=201)
+def admin_create_entry(
+    payload: SkillExperiencePayload,
+    _: str = Depends(require_admin_api),
+):
+    with get_db() as db:
+        row = db.fetchone(
+            """
+            INSERT INTO skills_experience (
+                entry_type, category, title, subtitle, timeframe, description, display_order
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            RETURNING *
+            """,
+            (
+                payload.entry_type,
+                payload.category.strip(),
+                payload.title.strip(),
+                payload.subtitle.strip(),
+                payload.timeframe.strip(),
+                payload.description.strip(),
+                payload.display_order,
+            ),
+        )
+    return row
+
+
+@app.delete("/api/admin/entries/{entry_id}")
+def admin_delete_entry(entry_id: int, _: str = Depends(require_admin_api)):
+    with get_db() as db:
+        existing = db.fetchone("SELECT id FROM skills_experience WHERE id = ?", (entry_id,))
+        if not existing:
+            raise HTTPException(status_code=404, detail="Entry not found")
+        db.execute("DELETE FROM skills_experience WHERE id = ?", (entry_id,))
+    return {"deleted": True, "id": entry_id}
+
+
+@app.patch("/api/admin/messages/{msg_id}/read")
+def admin_mark_message_read(msg_id: int, _: str = Depends(require_admin_api)):
+    with get_db() as db:
+        existing = db.fetchone("SELECT id FROM contact_messages WHERE id = ?", (msg_id,))
+        if not existing:
+            raise HTTPException(status_code=404, detail="Message not found")
+        db.execute("UPDATE contact_messages SET is_read = TRUE WHERE id = ?", (msg_id,))
+    return {"id": msg_id, "is_read": True}
+
+
+@app.delete("/api/admin/messages/{msg_id}")
+def admin_delete_message(msg_id: int, _: str = Depends(require_admin_api)):
+    with get_db() as db:
+        existing = db.fetchone("SELECT id FROM contact_messages WHERE id = ?", (msg_id,))
+        if not existing:
+            raise HTTPException(status_code=404, detail="Message not found")
+        db.execute("DELETE FROM contact_messages WHERE id = ?", (msg_id,))
+    return {"deleted": True, "id": msg_id}
+
+
+@app.get("/api/admin/snapshot")
+def admin_download_snapshot(_: str = Depends(require_admin_api)):
+    """Exports portfolio-fallback.json so GitHub Pages always renders instantaneously."""
+    data = _build_public_payload()
+    return Response(
+        content=json.dumps(data, indent=2, default=str),
+        media_type="application/json",
+        headers={"Content-Disposition": 'attachment; filename="portfolio-fallback.json"'},
+    )

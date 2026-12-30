@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portfolio CMS — Admin Panel</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen antialiased">
+  <header class="bg-slate-900 border-b border-slate-800 sticky top-0 z-20">
+    <div class="max-w-6xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-base font-bold text-white">Portfolio Admin Panel</h1>
+        <p class="text-xs text-slate-400 font-mono">Signed in as {{ admin_user }} · DB: {{ db_engine|upper }}</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <a href="/api/admin/snapshot" class="text-xs font-medium px-3 py-1.5 rounded-lg border border-emerald-700 text-emerald-300 hover:bg-emerald-950 transition">
+          Export Fallback JSON
+        </a>
+        <a href="/docs" target="_blank" class="text-xs font-medium px-3 py-1.5 rounded-lg border border-slate-700 text-slate-300 hover:bg-slate-800 transition">
+          API Docs
+        </a>
+        <form method="post" action="/admin/logout">
+          <button type="submit" class="text-xs font-medium px-3 py-1.5 rounded-lg bg-slate-800 text-slate-200 hover:bg-slate-700">
+            Logout
+          </button>
+        </form>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-6 space-y-6">
+    <div id="toast" class="hidden rounded-xl px-4 py-3 text-sm font-medium border"></div>
+
+    <!-- Tabs -->
+    <div class="flex flex-wrap gap-2 border-b border-slate-800 pb-2">
+      <button data-tab="profile" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-slate-950">Profile &amp; Boot Intro</button>
+      <button data-tab="projects" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-slate-300 hover:bg-slate-800">Projects</button>
+      <button data-tab="entries" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-slate-300 hover:bg-slate-800">Skills &amp; Experience</button>
+      <button data-tab="messages" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-slate-300 hover:bg-slate-800">
+        Contact Inbox (<span id="unreadCount">0</span>)
+      </button>
+    </div>
+
+    <!-- TAB 1: PROFILE -->
+    <section id="tab-profile" class="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+      <form id="profileForm" class="space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Full Name</label>
+            <input id="p_full_name" required class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Role / Headline</label>
+            <input id="p_role_title" required class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Location</label>
+            <input id="p_location" required class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Availability Badge</label>
+            <input id="p_availability_badge" required class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Public Email</label>
+            <input id="p_email" type="email" required class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Default Theme</label>
+            <select id="p_default_theme" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm">
+              <option value="dark">Dark (Recommended)</option>
+              <option value="light">Light</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">GitHub URL</label>
+            <input id="p_github_url" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">LinkedIn URL</label>
+            <input id="p_linkedin_url" placeholder="https://linkedin.com/in/..." class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Resume PDF URL (optional)</label>
+          <input id="p_resume_url" placeholder="https://... or /assets/resume.pdf" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Bio</label>
+          <textarea id="p_bio" rows="3" required class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Terminal Boot Intro Lines (1 line per step)</label>
+          <textarea id="p_boot_lines" rows="4" required class="w-full font-mono rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs"></textarea>
+        </div>
+        <div class="flex justify-end">
+          <button type="submit" class="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-semibold text-sm">
+            Save Profile Changes
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- TAB 2: PROJECTS -->
+    <section id="tab-projects" class="hidden space-y-6">
+      <form id="projectForm" class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 id="projectFormTitle" class="text-sm font-semibold text-white">Add New Project</h2>
+          <button type="button" id="btnResetProject" class="hidden text-xs text-slate-400 hover:text-white">Cancel Edit</button>
+        </div>
+        <input type="hidden" id="pr_id" value="" />
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <input id="pr_title" required placeholder="Project Title" class="rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
+          <input id="pr_tech_stack" required placeholder="Tech Stack (comma separated)" class="rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
+          <input id="pr_order" type="number" min="1" value="1" placeholder="Order" class="rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <input id="pr_github_url" placeholder="GitHub Repo URL" class="rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
+          <input id="pr_live_url" placeholder="Live Demo URL" class="rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
+        </div>
+        <textarea id="pr_summary" rows="2" required placeholder="Short recruiter-friendly summary" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm"></textarea>
+        <textarea id="pr_arch" rows="2" placeholder="Architecture & engineering trade-off highlight" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm"></textarea>
+        <div class="flex items-center justify-between">
+          <label class="inline-flex items-center gap-2 text-xs text-slate-300">
+            <input id="pr_featured" type="checkbox" checked class="accent-emerald-500" />
+            Visible on public portfolio
+          </label>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-semibold text-xs">
+            Save Project
+          </button>
+        </div>
+      </form>
+
+      <div id="projectsList" class="space-y-3"></div>
+    </section>
+
+    <!-- TAB 3: SKILLS & EXPERIENCE -->
+    <section id="tab-entries" class="hidden space-y-6">
+      <form id="entryForm" class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+        <h2 class="text-sm font-semibold text-white">Add Skill Group or Experience Item</h2>
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+          <select id="en_type" class="rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm">
+            <option value="skill">Skill</option>
+            <option value="experience">Experience</option>
+          </select>
+          <input id="en_category" required placeholder="Category (e.g. Backend, Experience)" class="rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
+          <input id="en_title" required placeholder="Title / Skill Name" class="rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
+          <input id="en_timeframe" placeholder="Timeframe (e.g. 2024 - Present)" class="rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <input id="en_subtitle" placeholder="Subtitle / Details (e.g. FastAPI, Pytest, SQL)" class="rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
+          <input id="en_description" placeholder="Optional description (for experience items)" class="rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
+        </div>
+        <div class="flex justify-end">
+          <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-semibold text-xs">
+            Add Entry
+          </button>
+        </div>
+      </form>
+
+      <div id="entriesList" class="space-y-2"></div>
+    </section>
+
+    <!-- TAB 4: CONTACT INBOX -->
+    <section id="tab-messages" class="hidden space-y-3">
+      <div id="messagesList" class="space-y-3"></div>
+    </section>
+  </main>
+
+  <script>
+    let state = { profile: null, projects: [], entries: [], messages: [] };
+
+    function esc(v) {
+      return String(v ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    }
+
+    function toast(msg, isErr = false) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.className = isErr
+        ? "rounded-xl px-4 py-3 text-sm font-medium border bg-rose-950/70 border-rose-800 text-rose-200"
+        : "rounded-xl px-4 py-3 text-sm font-medium border bg-emerald-950/70 border-emerald-800 text-emerald-200";
+      el.classList.remove("hidden");
+      clearTimeout(window._t);
+      window._t = setTimeout(() => el.classList.add("hidden"), 4000);
+    }
+
+    async function loadAll() {
+      const resp = await fetch("/api/admin/overview");
+      if (resp.status === 401) { window.location.href = "/admin/login"; return; }
+      state = await resp.json();
+      renderProfile();
+      renderProjects();
+      renderEntries();
+      renderMessages();
+    }
+
+    function renderProfile() {
+      const p = state.profile || {};
+      document.getElementById("p_full_name").value = p.full_name || "";
+      document.getElementById("p_role_title").value = p.role_title || "";
+      document.getElementById("p_location").value = p.location || "";
+      document.getElementById("p_availability_badge").value = p.availability_badge || "";
+      document.getElementById("p_email").value = p.email || "";
+      document.getElementById("p_github_url").value = p.github_url || "";
+      document.getElementById("p_linkedin_url").value = p.linkedin_url || "";
+      document.getElementById("p_resume_url").value = p.resume_url || "";
+      document.getElementById("p_bio").value = p.bio || "";
+      document.getElementById("p_boot_lines").value = p.boot_lines || "";
+      document.getElementById("p_default_theme").value = p.default_theme || "dark";
+    }
+
+    function renderProjects() {
+      const el = document.getElementById("projectsList");
+      if (!state.projects.length) {
+        el.innerHTML = `<div class="text-xs text-slate-500">No projects yet.</div>`;
+        return;
+      }
+      el.innerHTML = state.projects.map(p => `
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-wrap items-start justify-between gap-4">
+          <div class="space-y-1 max-w-3xl">
+            <div class="flex items-center gap-2">
+              <span class="font-semibold text-sm text-white">${esc(p.title)}</span>
+              <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300">#${p.display_order}</span>
+              ${p.is_featured ? '<span class="text-[11px] px-2 py-0.5 rounded bg-emerald-950 text-emerald-300">Visible</span>' : '<span class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-400">Hidden</span>'}
+            </div>
+            <p class="text-xs text-slate-300">${esc(p.summary)}</p>
+            <p class="text-xs font-mono text-emerald-400/90">${esc(p.tech_stack)}</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="editProject(${p.id})" class="text-xs px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200">Edit</button>
+            <button onclick="deleteProject(${p.id})" class="text-xs px-2.5 py-1 rounded bg-rose-950 hover:bg-rose-900 text-rose-200">Delete</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function renderEntries() {
+      const el = document.getElementById("entriesList");
+      el.innerHTML = state.entries.map(e => `
+        <div class="bg-slate-900 border border-slate-800 rounded-xl px-4 py-3 flex items-center justify-between gap-3">
+          <div>
+            <span class="text-[10px] uppercase font-mono px-2 py-0.5 rounded bg-slate-800 text-emerald-300 mr-2">${esc(e.entry_type)} · ${esc(e.category)}</span>
+            <strong class="text-sm text-white">${esc(e.title)}</strong>
+            <span class="text-xs text-slate-400 ml-2">${esc(e.subtitle)} ${e.timeframe ? "(" + esc(e.timeframe) + ")" : ""}</span>
+          </div>
+          <button onclick="deleteEntry(${e.id})" class="text-xs px-2.5 py-1 rounded bg-rose-950 hover:bg-rose-900 text-rose-200">Delete</button>
+        </div>
+      `).join("");
+    }
+
+    function renderMessages() {
+      const unread = state.messages.filter(m => !m.is_read).length;
+      document.getElementById("unreadCount").textContent = unread;
+      const el = document.getElementById("messagesList");
+      if (!state.messages.length) {
+        el.innerHTML = `<div class="bg-slate-900 border border-slate-800 rounded-xl p-6 text-center text-xs text-slate-400">No recruiter or visitor messages yet.</div>`;
+        return;
+      }
+      el.innerHTML = state.messages.map(m => `
+        <div class="bg-slate-900 border ${m.is_read ? 'border-slate-800' : 'border-emerald-700'} rounded-xl p-4 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <strong class="text-sm text-white">${esc(m.name)}</strong>
+              <span class="text-xs text-emerald-400 ml-2">${esc(m.email)}</span>
+              ${m.subject ? `<span class="text-xs text-slate-400 ml-2">· ${esc(m.subject)}</span>` : ""}
+            </div>
+            <div class="flex items-center gap-2">
+              ${!m.is_read ? `<button onclick="markRead(${m.id})" class="text-xs px-2.5 py-1 rounded bg-emerald-950 text-emerald-300 border border-emerald-800">Mark Read</button>` : '<span class="text-xs text-slate-500">Read</span>'}
+              <button onclick="deleteMsg(${m.id})" class="text-xs px-2.5 py-1 rounded bg-rose-950 text-rose-200">Delete</button>
+            </div>
+          </div>
+          <p class="text-xs text-slate-300 whitespace-pre-wrap">${esc(m.message)}</p>
+        </div>
+      `).join("");
+    }
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll(".tab-btn").forEach(b => {
+          const active = b.dataset.tab === target;
+          b.className = active
+            ? "tab-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-slate-950"
+            : "tab-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-slate-300 hover:bg-slate-800";
+        });
+        ["profile","projects","entries","messages"].forEach(id => {
+          document.getElementById("tab-" + id).classList.toggle("hidden", id !== target);
+        });
+      });
+    });
+
+    document.getElementById("profileForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = {
+        full_name: document.getElementById("p_full_name").value,
+        role_title: document.getElementById("p_role_title").value,
+        location: document.getElementById("p_location").value,
+        availability_badge: document.getElementById("p_availability_badge").value,
+        email: document.getElementById("p_email").value,
+        github_url: document.getElementById("p_github_url").value,
+        linkedin_url: document.getElementById("p_linkedin_url").value,
+        resume_url: document.getElementById("p_resume_url").value,
+        bio: document.getElementById("p_bio").value,
+        boot_lines: document.getElementById("p_boot_lines").value,
+        default_theme: document.getElementById("p_default_theme").value,
+      };
+      const resp = await fetch("/api/admin/profile", {
+        method: "PUT", headers: {"Content-Type":"application/json"}, body: JSON.stringify(payload)
+      });
+      if (!resp.ok) return toast("Could not save profile.", true);
+      toast("Profile updated.");
+      loadAll();
+    });
+
+    function resetProjectForm() {
+      document.getElementById("pr_id").value = "";
+      document.getElementById("projectForm").reset();
+      document.getElementById("pr_featured").checked = true;
+      document.getElementById("projectFormTitle").textContent = "Add New Project";
+      document.getElementById("btnResetProject").classList.add("hidden");
+    }
+    document.getElementById("btnResetProject").addEventListener("click", resetProjectForm);
+
+    window.editProject = (id) => {
+      const p = state.projects.find(x => x.id === id);
+      if (!p) return;
+      document.getElementById("pr_id").value = p.id;
+      document.getElementById("pr_title").value = p.title;
+      document.getElementById("pr_tech_stack").value = p.tech_stack;
+      document.getElementById("pr_order").value = p.display_order;
+      document.getElementById("pr_github_url").value = p.github_url || "";
+      document.getElementById("pr_live_url").value = p.live_url || "";
+      document.getElementById("pr_summary").value = p.summary || "";
+      document.getElementById("pr_arch").value = p.architecture_note || "";
+      document.getElementById("pr_featured").checked = Boolean(p.is_featured);
+      document.getElementById("projectFormTitle").textContent = `Editing: ${p.title}`;
+      document.getElementById("btnResetProject").classList.remove("hidden");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    document.getElementById("projectForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = document.getElementById("pr_id").value;
+      const payload = {
+        title: document.getElementById("pr_title").value,
+        tech_stack: document.getElementById("pr_tech_stack").value,
+        display_order: parseInt(document.getElementById("pr_order").value, 10) || 1,
+        github_url: document.getElementById("pr_github_url").value,
+        live_url: document.getElementById("pr_live_url").value,
+        summary: document.getElementById("pr_summary").value,
+        architecture_note: document.getElementById("pr_arch").value,
+        is_featured: document.getElementById("pr_featured").checked,
+      };
+      const resp = await fetch(id ? `/api/admin/projects/${id}` : "/api/admin/projects", {
+        method: id ? "PUT" : "POST",
+        headers: {"Content-Type":"application/json"},
+        body: JSON.stringify(payload),
+      });
+      if (!resp.ok) return toast("Could not save project.", true);
+      resetProjectForm();
+      toast("Project saved.");
+      loadAll();
+    });
+
+    window.deleteProject = async (id) => {
+      const resp = await fetch(`/api/admin/projects/${id}`, { method: "DELETE" });
+      if (resp.ok) { toast("Project deleted."); loadAll(); }
+    };
+
+    document.getElementById("entryForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = {
+        entry_type: document.getElementById("en_type").value,
+        category: document.getElementById("en_category").value,
+        title: document.getElementById("en_title").value,
+        timeframe: document.getElementById("en_timeframe").value,
+        subtitle: document.getElementById("en_subtitle").value,
+        description: document.getElementById("en_description").value,
+        display_order: 1,
+      };
+      const resp = await fetch("/api/admin/entries", {
+        method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(payload)
+      });
+      if (!resp.ok) return toast("Could not add entry.", true);
+      e.target.reset();
+      toast("Entry added.");
+      loadAll();
+    });
+
+    window.deleteEntry = async (id) => {
+      const resp = await fetch(`/api/admin/entries/${id}`, { method: "DELETE" });
+      if (resp.ok) { toast("Entry removed."); loadAll(); }
+    };
+
+    window.markRead = async (id) => {
+      const resp = await fetch(`/api/admin/messages/${id}/read`, { method: "PATCH" });
+      if (resp.ok) loadAll();
+    };
+
+    window.deleteMsg = async (id) => {
+      const resp = await fetch(`/api/admin/messages/${id}`, { method: "DELETE" });
+      if (resp.ok) { toast("Message deleted."); loadAll(); }
+    };
+
+    loadAll();
+  </script>
+</body>
+</html>
