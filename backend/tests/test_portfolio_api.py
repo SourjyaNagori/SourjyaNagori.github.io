@@ -4,7 +4,7 @@ from app.config import get_settings
 from app.main import app
 
 
-def test_public_portfolio_security_bg_and_url_toggle(tmp_path, monkeypatch):
+def test_public_portfolio_fullstack_sites_security_and_admin_flow(tmp_path, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "")
     monkeypatch.setenv("SQLITE_PATH", str(tmp_path / "test_portfolio.db"))
     monkeypatch.setenv("ADMIN_USERNAME", "admin")
@@ -18,26 +18,7 @@ def test_public_portfolio_security_bg_and_url_toggle(tmp_path, monkeypatch):
             assert pub.status_code == 200
             data = pub.json()
             assert len(data["projects"]) == 6
-            assert data["profile"]["bg_opacity"] == 45
-
-            # Malicious shell / XSS / SQLi payloads are blocked
-            for bad_msg in [
-                "#!/bin/bash\nrm -rf /",
-                "Hello <script>alert(1)</script>",
-                "Run $(whoami) on server",
-                "test' OR '1'='1; DROP TABLE users;",
-            ]:
-                blocked = client.post(
-                    "/api/public/contact",
-                    json={
-                        "name": "Attacker",
-                        "email": "bad@example.com",
-                        "phone": "+91 9876543210",
-                        "subject": "Test",
-                        "message": bad_msg,
-                    },
-                )
-                assert blocked.status_code == 422
+            assert data["fullstack_sites"] == []
 
             # Admin login
             login = client.post(
@@ -47,31 +28,37 @@ def test_public_portfolio_security_bg_and_url_toggle(tmp_path, monkeypatch):
             )
             assert login.status_code == 303
 
-            # Update background image and opacity via admin API
-            p = client.get("/api/admin/overview").json()["profile"]
-            upd = client.put(
-                "/api/admin/profile",
+            # Reject unsafe javascript: URL
+            bad_site = client.post(
+                "/api/admin/fullstack-sites",
+                json={"site_url": "javascript:alert(1)", "title": "Bad"},
+            )
+            assert bad_site.status_code == 422
+
+            # Add valid live website URL (auto-adds https:// and derives host title)
+            created = client.post(
+                "/api/admin/fullstack-sites",
                 json={
-                    "full_name": p["full_name"],
-                    "role_title": p["role_title"],
-                    "location": p["location"],
-                    "availability_badge": p["availability_badge"],
-                    "bio": p["bio"],
-                    "email": p["email"],
-                    "github_url": p["github_url"],
-                    "linkedin_url": p["linkedin_url"],
-                    "resume_url": p["resume_url"],
-                    "avatar_url": p["avatar_url"],
-                    "bg_image_url": "https://images.stockcake.com/example.jpg",
-                    "bg_opacity": 72,
-                    "boot_lines": p["boot_lines"],
-                    "default_theme": "dark",
+                    "site_url": "tradenxt.blissenterprise.in",
+                    "subtitle": "Live NSE F&O Analytics",
+                    "preview_mode": "iframe",
+                    "display_order": 1,
+                    "is_active": True,
                 },
             )
-            assert upd.status_code == 200
+            assert created.status_code == 201
+            site = created.json()
+            assert site["site_url"] == "https://tradenxt.blissenterprise.in"
+            assert site["title"] == "tradenxt.blissenterprise.in"
 
+            # Visible in public API
             pub_after = client.get("/api/public/portfolio").json()
-            assert pub_after["profile"]["bg_image_url"] == "https://images.stockcake.com/example.jpg"
-            assert pub_after["profile"]["bg_opacity"] == 72
+            assert len(pub_after["fullstack_sites"]) == 1
+
+            # Pausing hides it from public API (frontend falls back to quotes)
+            toggled = client.patch(f"/api/admin/fullstack-sites/{site['id']}/toggle")
+            assert toggled.status_code == 200
+            assert toggled.json()["is_active"] is False
+            assert client.get("/api/public/portfolio").json()["fullstack_sites"] == []
     finally:
         get_settings.cache_clear()

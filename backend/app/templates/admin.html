@@ -39,6 +39,9 @@
     <div class="flex flex-wrap gap-2 border-b border-slate-800 pb-2">
       <button data-tab="profile" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-slate-950">Profile &amp; Appearance</button>
       <button data-tab="projects" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-slate-300 hover:bg-slate-800">Projects</button>
+      <button data-tab="fullstack" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-slate-300 hover:bg-slate-800">
+        FullStack Sites (<span id="fullstackCount">0</span>)
+      </button>
       <button data-tab="entries" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-slate-300 hover:bg-slate-800">Skills &amp; Experience</button>
       <button data-tab="messages" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-slate-300 hover:bg-slate-800">
         Contact Inbox (<span id="unreadCount">0</span>)
@@ -48,7 +51,6 @@
     <!-- TAB 1: PROFILE & APPEARANCE -->
     <section id="tab-profile" class="bg-slate-900 border border-slate-800 rounded-2xl p-6">
       <form id="profileForm" class="space-y-5">
-        <!-- Profile Portrait -->
         <div class="flex flex-wrap items-center gap-5 p-4 rounded-xl bg-slate-950 border border-slate-800">
           <div class="w-24 h-24 rounded-2xl overflow-hidden border-2 border-emerald-500/70 bg-slate-900 flex items-center justify-center shrink-0">
             <img id="avatarPreview" alt="Profile Preview" class="w-full h-full object-cover object-top hidden" />
@@ -73,7 +75,6 @@
           </div>
         </div>
 
-        <!-- Background Image & Opacity Controls -->
         <div class="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -84,7 +85,6 @@
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
-            <!-- Live Blurred Background Preview -->
             <div class="relative h-28 rounded-xl overflow-hidden border border-slate-700 bg-[#080c12] flex items-center justify-center">
               <div id="bgPreviewLayer" class="absolute inset-0 bg-cover bg-center transition-opacity" style="filter: blur(4px) brightness(0.65); transform: scale(1.06);"></div>
               <div class="relative z-10 text-center px-3">
@@ -224,7 +224,44 @@
       <div id="projectsList" class="space-y-3"></div>
     </section>
 
-    <!-- TAB 3: SKILLS & EXPERIENCE -->
+    <!-- TAB 3: FULLSTACK LIVE WEBSITES GALLERY -->
+    <section id="tab-fullstack" class="hidden space-y-6">
+      <form id="fullstackForm" class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 id="fsFormTitle" class="text-sm font-semibold text-white">Add Live Website to "FullStack Projects" Slider</h2>
+            <p class="text-xs text-slate-400 mt-0.5">Paste any live URL—no screenshot upload needed. Switch Preview Mode to "Auto Snapshot" if a site blocks embedded iframes.</p>
+          </div>
+          <button type="button" id="btnResetFs" class="hidden text-xs text-slate-400 hover:text-white">Cancel Edit</button>
+        </div>
+        <input type="hidden" id="fs_id" value="" />
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <input id="fs_url" required placeholder="Live Website URL (e.g. https://tradenxt.blissenterprise.in)" class="md:col-span-2 rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm font-mono" />
+          <input id="fs_order" type="number" min="1" value="1" placeholder="Slide Order" class="rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <input id="fs_title" placeholder="Title (optional — auto-fills from domain)" class="rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
+          <input id="fs_subtitle" placeholder="Short caption (optional, e.g. Live NSE Analytics)" class="rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
+          <select id="fs_mode" class="rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm">
+            <option value="iframe">Live Embed (Scaled Website)</option>
+            <option value="snapshot">Auto Snapshot (For X-Frame Blocked Sites)</option>
+          </select>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <label class="inline-flex items-center gap-2 text-xs text-slate-300">
+            <input id="fs_active" type="checkbox" checked class="accent-emerald-500" />
+            Active in frontend gallery slider
+          </label>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-semibold text-xs">
+            Save Website
+          </button>
+        </div>
+      </form>
+
+      <div id="fullstackList" class="space-y-3"></div>
+    </section>
+
+    <!-- TAB 4: SKILLS & EXPERIENCE -->
     <section id="tab-entries" class="hidden space-y-6">
       <form id="entryForm" class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
         <h2 class="text-sm font-semibold text-white">Add Skill Group or Experience Item</h2>
@@ -251,7 +288,7 @@
       <div id="entriesList" class="space-y-2"></div>
     </section>
 
-    <!-- TAB 4: CONTACT INBOX -->
+    <!-- TAB 5: CONTACT INBOX -->
     <section id="tab-messages" class="hidden space-y-3">
       <div id="messagesList" class="space-y-3"></div>
     </section>
@@ -259,7 +296,7 @@
 
   <script>
     const DEFAULT_BG_URL = "{{ default_bg_url }}";
-    let state = { profile: null, projects: [], entries: [], messages: [] };
+    let state = { profile: null, projects: [], fullstack_sites: [], entries: [], messages: [] };
 
     function esc(v) {
       return String(v ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
@@ -323,7 +360,6 @@
       updateBgPreview();
     });
 
-    // Compress uploaded background photo to max 1280px wide JPEG (~45-90 KB)
     document.getElementById("p_bg_file").addEventListener("change", (e) => {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
@@ -342,7 +378,7 @@
           const dataUrl = canvas.toDataURL("image/jpeg", 0.76);
           document.getElementById("p_bg_image_url").value = dataUrl;
           const kb = Math.round((dataUrl.length * 3) / 4 / 1024);
-          document.getElementById("bgSizeInfo").textContent = `Compressed (~${kb} KB) — click Save Profile & Appearance`;
+          document.getElementById("bgSizeInfo").textContent = `Compressed (~${kb} KB) — click Save`;
           updateBgPreview();
         };
         img.src = reader.result;
@@ -396,6 +432,7 @@
       state = await resp.json();
       renderProfile();
       renderProjects();
+      renderFullstackSites();
       renderEntries();
       renderMessages();
     }
@@ -456,6 +493,37 @@
       }).join("");
     }
 
+    function renderFullstackSites() {
+      const sites = state.fullstack_sites || [];
+      document.getElementById("fullstackCount").textContent = sites.filter(s => s.is_active).length;
+      const el = document.getElementById("fullstackList");
+      if (!sites.length) {
+        el.innerHTML = `<div class="bg-slate-900 border border-slate-800 rounded-xl p-6 text-center text-xs text-slate-400">No live websites added yet. Frontend will show an engineering quote in "FullStack Projects" until you add URLs above.</div>`;
+        return;
+      }
+      el.innerHTML = sites.map(s => `
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
+          <div class="space-y-1 max-w-3xl">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-semibold text-sm text-white">${esc(s.title)}</span>
+              <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300">#${s.display_order}</span>
+              <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-sky-950 text-sky-300">${s.preview_mode === 'snapshot' ? 'Auto Snapshot' : 'Live Embed'}</span>
+              ${s.is_active ? '<span class="text-[11px] px-2 py-0.5 rounded bg-emerald-950 text-emerald-300">Active</span>' : '<span class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-400">Paused</span>'}
+            </div>
+            <a href="${esc(s.site_url)}" target="_blank" rel="noopener" class="block text-xs font-mono text-emerald-400 hover:underline">${esc(s.site_url)}</a>
+            ${s.subtitle ? `<p class="text-xs text-slate-400">${esc(s.subtitle)}</p>` : ''}
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="toggleFsSite(${s.id})" class="text-xs px-2.5 py-1 rounded border ${s.is_active ? 'bg-emerald-950 border-emerald-800 text-emerald-300' : 'bg-slate-800 border-slate-700 text-slate-300'}">
+              ${s.is_active ? 'Pause' : 'Activate'}
+            </button>
+            <button onclick="editFsSite(${s.id})" class="text-xs px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200">Edit</button>
+            <button onclick="deleteFsSite(${s.id})" class="text-xs px-2.5 py-1 rounded bg-rose-950 hover:bg-rose-900 text-rose-200">Delete</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
     function renderEntries() {
       const el = document.getElementById("entriesList");
       el.innerHTML = state.entries.map(e => `
@@ -506,7 +574,7 @@
             ? "tab-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-slate-950"
             : "tab-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-slate-300 hover:bg-slate-800";
         });
-        ["profile","projects","entries","messages"].forEach(id => {
+        ["profile","projects","fullstack","entries","messages"].forEach(id => {
           document.getElementById("tab-" + id).classList.toggle("hidden", id !== target);
         });
       });
@@ -608,6 +676,70 @@
       const resp = await fetch(`/api/admin/projects/${id}`, { method: "DELETE" });
       if (resp.ok) { toast("Project deleted."); loadAll(); }
     };
+
+    /* FULLSTACK LIVE WEBSITES CRUD */
+    function resetFsForm() {
+      document.getElementById("fs_id").value = "";
+      document.getElementById("fullstackForm").reset();
+      document.getElementById("fs_active").checked = true;
+      document.getElementById("fs_mode").value = "iframe";
+      document.getElementById("fsFormTitle").textContent = 'Add Live Website to "FullStack Projects" Slider';
+      document.getElementById("btnResetFs").classList.add("hidden");
+    }
+    document.getElementById("btnResetFs").addEventListener("click", resetFsForm);
+
+    window.editFsSite = (id) => {
+      const s = (state.fullstack_sites || []).find(x => x.id === id);
+      if (!s) return;
+      document.getElementById("fs_id").value = s.id;
+      document.getElementById("fs_url").value = s.site_url || "";
+      document.getElementById("fs_title").value = s.title || "";
+      document.getElementById("fs_subtitle").value = s.subtitle || "";
+      document.getElementById("fs_mode").value = s.preview_mode || "iframe";
+      document.getElementById("fs_order").value = s.display_order || 1;
+      document.getElementById("fs_active").checked = Boolean(s.is_active);
+      document.getElementById("fsFormTitle").textContent = `Editing: ${s.title}`;
+      document.getElementById("btnResetFs").classList.remove("hidden");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    window.toggleFsSite = async (id) => {
+      const resp = await fetch(`/api/admin/fullstack-sites/${id}/toggle`, { method: "PATCH" });
+      if (!resp.ok) return toast("Could not update site status.", true);
+      const data = await resp.json();
+      toast(data.is_active ? "Website activated in slider." : "Website paused.");
+      loadAll();
+    };
+
+    window.deleteFsSite = async (id) => {
+      const resp = await fetch(`/api/admin/fullstack-sites/${id}`, { method: "DELETE" });
+      if (resp.ok) { toast("Website removed."); loadAll(); }
+    };
+
+    document.getElementById("fullstackForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = document.getElementById("fs_id").value;
+      const payload = {
+        site_url: document.getElementById("fs_url").value,
+        title: document.getElementById("fs_title").value,
+        subtitle: document.getElementById("fs_subtitle").value,
+        preview_mode: document.getElementById("fs_mode").value,
+        display_order: parseInt(document.getElementById("fs_order").value, 10) || 1,
+        is_active: document.getElementById("fs_active").checked,
+      };
+      const resp = await fetch(id ? `/api/admin/fullstack-sites/${id}` : "/api/admin/fullstack-sites", {
+        method: id ? "PUT" : "POST",
+        headers: {"Content-Type":"application/json"},
+        body: JSON.stringify(payload),
+      });
+      if (!resp.ok) {
+        const err = await resp.json().catch(() => ({}));
+        return toast(err.detail || "Could not save website URL.", true);
+      }
+      resetFsForm();
+      toast("Website saved to FullStack Projects.");
+      loadAll();
+    });
 
     document.getElementById("entryForm").addEventListener("submit", async (e) => {
       e.preventDefault();

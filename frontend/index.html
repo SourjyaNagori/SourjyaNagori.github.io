@@ -16,7 +16,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="./styles.css?v=6" />
+  <link rel="stylesheet" href="./styles.css?v=7" />
 </head>
 <body>
   <!-- SOBER BLURRED WORKSPACE BACKGROUND + GLASS SCRIM -->
@@ -50,6 +50,7 @@
 
       <nav class="nav-links" aria-label="Primary">
         <a href="#projects">Projects</a>
+        <a href="#fullstack">FullStack</a>
         <a href="#skills">Skills</a>
         <a href="#experience">Experience</a>
         <a href="#contact">Contact</a>
@@ -129,15 +130,15 @@
         <div class="cli-chips">
           <button type="button" class="chip" data-cmd="whoami">whoami</button>
           <button type="button" class="chip" data-cmd="projects">projects</button>
+          <button type="button" class="chip" data-cmd="fullstack">fullstack</button>
           <button type="button" class="chip" data-cmd="skills">skills</button>
           <button type="button" class="chip" data-cmd="resume">resume</button>
           <button type="button" class="chip" data-cmd="theme">theme</button>
-          <button type="button" class="chip" data-cmd="contact">contact</button>
         </div>
 
         <form id="cliForm" class="cli-input-row" autocomplete="off">
           <label for="cliInput" class="cli-prompt">$</label>
-          <input id="cliInput" type="text" placeholder="help, whoami, projects, resume, clear..." spellcheck="false" />
+          <input id="cliInput" type="text" placeholder="help, whoami, projects, fullstack, resume..." spellcheck="false" />
         </form>
       </aside>
     </section>
@@ -152,12 +153,45 @@
       <div id="projectsGrid" class="projects-grid"></div>
     </section>
 
+    <!-- FULLSTACK PROJECTS — LIVE WEBSITE THUMBNAIL GALLERY SLIDER (DEFERRED IN BACKGROUND) -->
+    <section id="fullstack" class="section container">
+      <div class="fs-header-row reveal">
+        <div class="section-head" style="margin-bottom: 0;">
+          <p class="eyebrow">02 / LIVE WEB SHOWCASE</p>
+          <h2>FullStack Projects</h2>
+          <p class="section-desc">Live production web applications rendered directly in background previews—click any frame to explore live.</p>
+        </div>
+
+        <div id="fsControls" class="fs-controls hidden" aria-label="Gallery navigation">
+          <span id="fsCounter" class="fs-counter">1 / 1</span>
+          <button id="fsPrev" type="button" class="fs-nav-btn" aria-label="Previous live website">←</button>
+          <button id="fsNext" type="button" class="fs-nav-btn" aria-label="Next live website">→</button>
+        </div>
+      </div>
+
+      <!-- Slider viewport (shown when URLs exist) -->
+      <div id="fsSliderWrap" class="fs-slider-wrap hidden">
+        <div id="fsTrack" class="fs-track" tabindex="0" aria-label="Live websites gallery"></div>
+        <div id="fsDots" class="fs-dots" aria-label="Slide indicators"></div>
+      </div>
+
+      <!-- Sober Quote Card (shown cleanly when no URLs are added yet) -->
+      <div id="fsEmptyQuote" class="fs-quote-card reveal">
+        <span class="fs-quote-mark" aria-hidden="true">&ldquo;</span>
+        <blockquote id="fsQuoteText" class="fs-quote-text"></blockquote>
+        <div class="fs-quote-footer">
+          <cite id="fsQuoteAuthor" class="fs-quote-author"></cite>
+          <button id="btnNextQuote" type="button" class="fs-quote-btn">Next Quote ↻</button>
+        </div>
+      </div>
+    </section>
+
     <!-- SKILLS & EXPERIENCE -->
     <section id="skills" class="section container">
       <div class="two-col">
         <div>
           <div class="section-head reveal">
-            <p class="eyebrow">02 / CORE STACK</p>
+            <p class="eyebrow">03 / CORE STACK</p>
             <h2>Technical Skills</h2>
           </div>
           <div id="skillsList" class="skills-list"></div>
@@ -165,7 +199,7 @@
 
         <div id="experience">
           <div class="section-head reveal">
-            <p class="eyebrow">03 / BACKGROUND</p>
+            <p class="eyebrow">04 / BACKGROUND</p>
             <h2>Experience</h2>
           </div>
           <div id="experienceList" class="timeline"></div>
@@ -177,7 +211,7 @@
     <section id="contact" class="section container">
       <div class="contact-wrap">
         <div class="contact-info reveal">
-          <p class="eyebrow">04 / CONNECT</p>
+          <p class="eyebrow">05 / CONNECT</p>
           <h2>Let's Talk Engineering</h2>
           <p class="section-desc">
             Hiring for a remote Backend, Python/FastAPI, PHP, or Systems role—or want to discuss a project?
@@ -273,7 +307,7 @@
     </div>
   </div>
 
-  <script src="./config.js?v=6"></script>
-  <script src="./app.js?v=6" defer></script>
+  <script src="./config.js?v=7"></script>
+  <script src="./app.js?v=7" defer></script>
 </body>
 </html>

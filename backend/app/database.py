@@ -250,6 +250,18 @@ def init_db(
             )
             """,
             f"""
+            CREATE TABLE IF NOT EXISTS fullstack_sites (
+                id                  {id_col},
+                title               VARCHAR(140) DEFAULT '',
+                site_url            VARCHAR(500) NOT NULL,
+                subtitle            VARCHAR(200) DEFAULT '',
+                preview_mode        VARCHAR(16) DEFAULT 'iframe',
+                display_order       INTEGER DEFAULT 1,
+                is_active           BOOLEAN DEFAULT TRUE,
+                created_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """,
+            f"""
             CREATE TABLE IF NOT EXISTS skills_experience (
                 id                  {id_col},
                 entry_type          VARCHAR(24) NOT NULL,

@@ -34,6 +34,7 @@ from app.security import (
     validate_bg_image_url,
     validate_mobile_number,
     validate_safe_text,
+    validate_website_url,
 )
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -49,7 +50,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(
     title="Sourjya Portfolio CMS & API",
     description="Backend API, Contact Inbox, and Admin Panel powering sourjyanagori.github.io",
-    version="1.3.0",
+    version="1.4.0",
     lifespan=lifespan,
 )
 
@@ -92,6 +93,15 @@ class ProjectPayload(BaseModel):
     show_live_url: bool = True
     display_order: int = Field(1, ge=1, le=99)
     is_featured: bool = True
+
+
+class FullstackSitePayload(BaseModel):
+    site_url: str = Field(..., min_length=4, max_length=500)
+    title: str = Field("", max_length=140)
+    subtitle: str = Field("", max_length=200)
+    preview_mode: Literal["iframe", "snapshot"] = "iframe"
+    display_order: int = Field(1, ge=1, le=99)
+    is_active: bool = True
 
 
 class SkillExperiencePayload(BaseModel):
@@ -167,6 +177,13 @@ def _build_public_payload() -> dict[str, Any]:
             ORDER BY display_order ASC, id ASC
             """
         )
+        fullstack_sites = db.fetchall(
+            """
+            SELECT * FROM fullstack_sites
+            WHERE is_active = TRUE
+            ORDER BY display_order ASC, id ASC
+            """
+        )
         entries = db.fetchall(
             """
             SELECT * FROM skills_experience
@@ -192,6 +209,15 @@ def _build_public_payload() -> dict[str, Any]:
             }
         )
 
+    formatted_sites = [
+        {
+            **s,
+            "is_active": bool(s["is_active"]),
+            "preview_mode": s.get("preview_mode") or "iframe",
+        }
+        for s in fullstack_sites
+    ]
+
     skills = [e for e in entries if e["entry_type"] == "skill"]
     experience = [e for e in entries if e["entry_type"] == "experience"]
 
@@ -201,6 +227,7 @@ def _build_public_payload() -> dict[str, Any]:
             "boot_lines_list": boot_list,
         },
         "projects": formatted_projects,
+        "fullstack_sites": formatted_sites,
         "skills": skills,
         "experience": experience,
     }
@@ -325,6 +352,7 @@ def admin_overview(_: str = Depends(require_admin_api)):
     with get_db() as db:
         profile = _normalize_profile(db.fetchone("SELECT * FROM site_profile WHERE id = 1"))
         projects = db.fetchall("SELECT * FROM projects ORDER BY display_order ASC, id ASC")
+        fullstack_sites = db.fetchall("SELECT * FROM fullstack_sites ORDER BY display_order ASC, id ASC")
         entries = db.fetchall("SELECT * FROM skills_experience ORDER BY entry_type ASC, display_order ASC, id ASC")
         messages = db.fetchall("SELECT * FROM contact_messages ORDER BY created_at DESC, id DESC LIMIT 100")
 
@@ -337,6 +365,14 @@ def admin_overview(_: str = Depends(require_admin_api)):
                 "show_live_url": _bool_default_true(p.get("show_live_url")),
             }
             for p in projects
+        ],
+        "fullstack_sites": [
+            {
+                **s,
+                "is_active": bool(s["is_active"]),
+                "preview_mode": s.get("preview_mode") or "iframe",
+            }
+            for s in fullstack_sites
         ],
         "entries": entries,
         "messages": [{**m, "is_read": bool(m["is_read"])} for m in messages],
@@ -480,6 +516,87 @@ def admin_delete_project(project_id: int, _: str = Depends(require_admin_api)):
             raise HTTPException(status_code=404, detail="Project not found")
         db.execute("DELETE FROM projects WHERE id = ?", (project_id,))
     return {"deleted": True, "id": project_id}
+
+
+@app.post("/api/admin/fullstack-sites", status_code=201)
+def admin_create_fullstack_site(
+    payload: FullstackSitePayload,
+    _: str = Depends(require_admin_api),
+):
+    clean_url, host_label = validate_website_url(payload.site_url)
+    title = payload.title.strip() or host_label
+    with get_db() as db:
+        row = db.fetchone(
+            """
+            INSERT INTO fullstack_sites (
+                title, site_url, subtitle, preview_mode, display_order, is_active
+            )
+            VALUES (?, ?, ?, ?, ?, ?)
+            RETURNING *
+            """,
+            (
+                title,
+                clean_url,
+                payload.subtitle.strip(),
+                payload.preview_mode,
+                payload.display_order,
+                payload.is_active,
+            ),
+        )
+    return {**row, "is_active": bool(row["is_active"])}
+
+
+@app.put("/api/admin/fullstack-sites/{site_id}")
+def admin_update_fullstack_site(
+    site_id: int,
+    payload: FullstackSitePayload,
+    _: str = Depends(require_admin_api),
+):
+    clean_url, host_label = validate_website_url(payload.site_url)
+    title = payload.title.strip() or host_label
+    with get_db() as db:
+        existing = db.fetchone("SELECT id FROM fullstack_sites WHERE id = ?", (site_id,))
+        if not existing:
+            raise HTTPException(status_code=404, detail="Website entry not found")
+        db.execute(
+            """
+            UPDATE fullstack_sites
+            SET title = ?, site_url = ?, subtitle = ?, preview_mode = ?,
+                display_order = ?, is_active = ?
+            WHERE id = ?
+            """,
+            (
+                title,
+                clean_url,
+                payload.subtitle.strip(),
+                payload.preview_mode,
+                payload.display_order,
+                payload.is_active,
+                site_id,
+            ),
+        )
+    return {"saved": True, "id": site_id}
+
+
+@app.patch("/api/admin/fullstack-sites/{site_id}/toggle")
+def admin_toggle_fullstack_site(site_id: int, _: str = Depends(require_admin_api)):
+    with get_db() as db:
+        existing = db.fetchone("SELECT id, is_active FROM fullstack_sites WHERE id = ?", (site_id,))
+        if not existing:
+            raise HTTPException(status_code=404, detail="Website entry not found")
+        new_state = not bool(existing["is_active"])
+        db.execute("UPDATE fullstack_sites SET is_active = ? WHERE id = ?", (new_state, site_id))
+    return {"id": site_id, "is_active": new_state}
+
+
+@app.delete("/api/admin/fullstack-sites/{site_id}")
+def admin_delete_fullstack_site(site_id: int, _: str = Depends(require_admin_api)):
+    with get_db() as db:
+        existing = db.fetchone("SELECT id FROM fullstack_sites WHERE id = ?", (site_id,))
+        if not existing:
+            raise HTTPException(status_code=404, detail="Website entry not found")
+        db.execute("DELETE FROM fullstack_sites WHERE id = ?", (site_id,))
+    return {"deleted": True, "id": site_id}
 
 
 @app.post("/api/admin/entries", status_code=201)

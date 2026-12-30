@@ -6,6 +6,14 @@
   const DEFAULT_BG_URL = "https://images.stockcake.com/public/3/e/6/3e620922-bc4d-4e6a-8c59-1c97fee798f2/dark-theme-coding-stockcake.jpg";
   const CLIENT_UNSAFE_RE = /(<|>|#!\/|\$\([^)]+\)|`[^`]+`|&&|\|\||;\s*(rm|sh|bash|wget|curl|chmod)\b|\/bin\/(ba)?sh|powershell|cmd\.exe|javascript:|eval\s*\(|exec\s*\(|union\s+select|drop\s+table)/i;
 
+  const DEV_QUOTES = [
+    { text: "Simplicity is prerequisite for reliability.", author: "Edsger W. Dijkstra" },
+    { text: "Make it work, make it right, make it fast.", author: "Kent Beck" },
+    { text: "First, solve the problem. Then, write the code.", author: "John Johnson" },
+    { text: "Good architecture maximizes the number of decisions not made.", author: "Robert C. Martin" },
+    { text: "Programs must be written for people to read, and only incidentally for machines to execute.", author: "Harold Abelson" }
+  ];
+
   let currentResumeUrl = DEFAULT_RESUME_URL;
   let portfolioData = null;
   let bootTimers = [];
@@ -13,6 +21,10 @@
   let lastTypedName = "";
   let pendingNameToType = "Sourjya Nagori";
   let bootFinished = false;
+  let lastFullstackSig = null;
+  let fsResizeObserver = null;
+  let fsSectionObserver = null;
+  let quoteIndex = Math.floor(Math.random() * DEV_QUOTES.length);
   const cmdHistory = [];
   let historyIdx = -1;
 
@@ -106,6 +118,213 @@
       return `<span class="tag" style="--tag-accent:#${brandMatch.hex}"><img class="tag-icon" src="${iconUrl}" alt="" width="14" height="14" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-block';" /><span class="tag-dot" style="display:none;background:#${brandMatch.hex}"></span><span>${esc(label)}</span></span>`;
     }
     return `<span class="tag"><span class="tag-dot" style="background:var(--accent)"></span><span>${esc(label)}</span></span>`;
+  }
+
+  /* ---------- FULLSTACK PROJECTS — NON-BLOCKING LIVE WEBSITE SLIDER ---------- */
+  function renderQuote() {
+    const q = DEV_QUOTES[quoteIndex % DEV_QUOTES.length];
+    const textEl = document.getElementById("fsQuoteText");
+    const authorEl = document.getElementById("fsQuoteAuthor");
+    if (textEl) textEl.textContent = q.text;
+    if (authorEl) authorEl.textContent = `— ${q.author}`;
+  }
+
+  document.getElementById("btnNextQuote").addEventListener("click", () => {
+    quoteIndex = (quoteIndex + 1) % DEV_QUOTES.length;
+    renderQuote();
+  });
+
+  function updateFsSliderControls() {
+    const track = document.getElementById("fsTrack");
+    if (!track) return;
+    const cards = Array.from(track.querySelectorAll(".fs-card"));
+    if (!cards.length) return;
+
+    const firstCardWidth = cards[0].offsetWidth + 20;
+    const activeIdx = Math.max(0, Math.min(cards.length - 1, Math.round(track.scrollLeft / Math.max(1, firstCardWidth))));
+    const counter = document.getElementById("fsCounter");
+    if (counter) counter.textContent = `${activeIdx + 1} / ${cards.length}`;
+
+    const prevBtn = document.getElementById("fsPrev");
+    const nextBtn = document.getElementById("fsNext");
+    if (prevBtn) prevBtn.disabled = track.scrollLeft <= 6;
+    if (nextBtn) nextBtn.disabled = track.scrollLeft + track.clientWidth >= track.scrollWidth - 6;
+
+    document.querySelectorAll("#fsDots .fs-dot").forEach((dot, idx) => {
+      dot.classList.toggle("active", idx === activeIdx);
+    });
+  }
+
+  function scrollFsBy(direction) {
+    const track = document.getElementById("fsTrack");
+    if (!track) return;
+    const card = track.querySelector(".fs-card");
+    const step = card ? card.offsetWidth + 20 : track.clientWidth;
+    track.scrollBy({ left: direction * step, behavior: "smooth" });
+  }
+
+  document.getElementById("fsPrev").addEventListener("click", () => scrollFsBy(-1));
+  document.getElementById("fsNext").addEventListener("click", () => scrollFsBy(1));
+  document.getElementById("fsTrack").addEventListener("scroll", updateFsSliderControls, { passive: true });
+
+  function scaleIframeViewport(vp) {
+    const frame = vp.querySelector(".fs-frame");
+    if (!frame) return;
+    const ratio = vp.clientWidth / 1280;
+    if (ratio > 0) {
+      frame.style.transform = `scale(${ratio})`;
+    }
+  }
+
+  function hydrateSinglePreview(vp) {
+    if (!vp || vp.dataset.mounted === "1") return;
+    vp.dataset.mounted = "1";
+
+    const url = vp.dataset.siteUrl;
+    const mode = vp.dataset.previewMode || "iframe";
+    const title = vp.dataset.siteTitle || url;
+    if (!url) return;
+
+    if (mode === "snapshot") {
+      const img = document.createElement("img");
+      img.className = "fs-snap-img";
+      img.alt = `${title} live preview`;
+      img.loading = "lazy";
+      img.decoding = "async";
+      img.referrerPolicy = "no-referrer";
+      img.onload = () => vp.classList.add("loaded");
+      img.src = `https://s0.wp.com/mshots/v1/${encodeURIComponent(url)}?w=960&h=600`;
+      vp.appendChild(img);
+    } else {
+      const iframe = document.createElement("iframe");
+      iframe.className = "fs-frame";
+      iframe.title = `${title} live preview`;
+      iframe.loading = "lazy";
+      iframe.tabIndex = -1;
+      iframe.referrerPolicy = "no-referrer";
+      iframe.sandbox = "allow-scripts allow-same-origin allow-forms";
+      iframe.onload = () => vp.classList.add("loaded");
+      iframe.src = url;
+      vp.appendChild(iframe);
+      scaleIframeViewport(vp);
+      if (fsResizeObserver) fsResizeObserver.observe(vp);
+      // Soft fallback reveal in case a site loads slowly
+      setTimeout(() => vp.classList.add("loaded"), 5500);
+    }
+  }
+
+  function scheduleBackgroundPreviews() {
+    const track = document.getElementById("fsTrack");
+    if (!track) return;
+    const viewports = Array.from(track.querySelectorAll(".fs-viewport"));
+    if (!viewports.length) return;
+
+    const mountStaggered = () => {
+      viewports.forEach((vp, idx) => {
+        setTimeout(() => hydrateSinglePreview(vp), idx * 380);
+      });
+    };
+
+    const triggerWhenIdle = () => {
+      if ("requestIdleCallback" in window) {
+        window.requestIdleCallback(() => mountStaggered(), { timeout: 2200 });
+      } else {
+        setTimeout(mountStaggered, 900);
+      }
+    };
+
+    if (fsSectionObserver) fsSectionObserver.disconnect();
+    const section = document.getElementById("fullstack");
+    if ("IntersectionObserver" in window && section) {
+      fsSectionObserver = new IntersectionObserver((entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          fsSectionObserver.disconnect();
+          triggerWhenIdle();
+        }
+      }, { rootMargin: "260px 0px" });
+      fsSectionObserver.observe(section);
+    } else {
+      triggerWhenIdle();
+    }
+  }
+
+  function renderFullstackSites(sites) {
+    const list = Array.isArray(sites) ? sites.filter((s) => s && s.site_url) : [];
+    const sig = JSON.stringify(list.map((s) => [s.id, s.site_url, s.title, s.subtitle, s.preview_mode]));
+    if (sig === lastFullstackSig) return;
+    lastFullstackSig = sig;
+
+    const controls = document.getElementById("fsControls");
+    const sliderWrap = document.getElementById("fsSliderWrap");
+    const emptyQuote = document.getElementById("fsEmptyQuote");
+    const track = document.getElementById("fsTrack");
+    const dotsWrap = document.getElementById("fsDots");
+
+    if (!list.length) {
+      controls.classList.add("hidden");
+      sliderWrap.classList.add("hidden");
+      emptyQuote.classList.remove("hidden");
+      track.innerHTML = "";
+      dotsWrap.innerHTML = "";
+      renderQuote();
+      return;
+    }
+
+    emptyQuote.classList.add("hidden");
+    controls.classList.remove("hidden");
+    sliderWrap.classList.remove("hidden");
+
+    if (fsResizeObserver) fsResizeObserver.disconnect();
+    if ("ResizeObserver" in window) {
+      fsResizeObserver = new ResizeObserver((entries) => {
+        entries.forEach((entry) => scaleIframeViewport(entry.target));
+      });
+    }
+
+    track.innerHTML = list.map((s) => {
+      const displayHost = String(s.site_url).replace(/^https?:\/\//i, "").replace(/\/$/, "");
+      return `
+        <article class="fs-card">
+          <div class="fs-browser-bar">
+            <span class="boot-dots"><i></i><i></i><i></i></span>
+            <span class="fs-url-pill" title="${esc(s.site_url)}">${esc(displayHost)}</span>
+            <a href="${esc(s.site_url)}" target="_blank" rel="noopener" class="fs-open-link">Visit ↗</a>
+          </div>
+          <a href="${esc(s.site_url)}" target="_blank" rel="noopener" class="fs-viewport"
+             data-site-url="${esc(s.site_url)}"
+             data-site-title="${esc(s.title || displayHost)}"
+             data-preview-mode="${esc(s.preview_mode || 'iframe')}">
+            <div class="fs-placeholder">
+              <span>Loading live preview in background...</span>
+              <span style="opacity:0.75">${esc(displayHost)}</span>
+            </div>
+            <span class="fs-hover-cta">Open Live Website ↗</span>
+          </a>
+          <div class="fs-meta">
+            <div>
+              <h3 class="fs-title">${esc(s.title || displayHost)}</h3>
+              ${s.subtitle ? `<p class="fs-sub">${esc(s.subtitle)}</p>` : ""}
+            </div>
+          </div>
+        </article>
+      `;
+    }).join("");
+
+    dotsWrap.innerHTML = list.map((_, idx) =>
+      `<button type="button" class="fs-dot ${idx === 0 ? "active" : ""}" data-slide="${idx}" aria-label="Go to website ${idx + 1}"></button>`
+    ).join("");
+
+    dotsWrap.querySelectorAll(".fs-dot").forEach((dot) => {
+      dot.addEventListener("click", () => {
+        const idx = parseInt(dot.dataset.slide, 10) || 0;
+        const card = track.querySelector(".fs-card");
+        const step = card ? card.offsetWidth + 20 : track.clientWidth;
+        track.scrollTo({ left: idx * step, behavior: "smooth" });
+      });
+    });
+
+    updateFsSliderControls();
+    scheduleBackgroundPreviews();
   }
 
   /* ---------- DYNAMIC BACKGROUND IMAGE & OPACITY ---------- */
@@ -429,6 +648,8 @@
       `;
     }).join("");
 
+    renderFullstackSites(data.fullstack_sites || []);
+
     const skillsList = document.getElementById("skillsList");
     skillsList.innerHTML = (data.skills || []).map((s, idx) => `
       <div class="skill-card reveal" style="--delay: ${idx * 70}ms">
@@ -510,7 +731,7 @@
 
     const p = (portfolioData && portfolioData.profile) || {};
     if (cmd === "help") {
-      appendCli("Commands: whoami | projects | skills | experience | resume | contact | theme | reboot | clear");
+      appendCli("Commands: whoami | projects | fullstack | skills | experience | resume | contact | theme | reboot | clear");
     } else if (cmd === "whoami") {
       appendCli(`${p.full_name || "Sourjya Nagori"} — ${p.role_title || "Backend Developer"}\nLocation: ${p.location || "India"}\nStatus: ${p.availability_badge || "Open to roles"}`);
     } else if (cmd === "projects") {
@@ -519,6 +740,14 @@
         .join("\n");
       appendCli(list || "No projects loaded.");
       document.getElementById("projects").scrollIntoView({ behavior: "smooth" });
+    } else if (cmd === "fullstack") {
+      const sites = (portfolioData && portfolioData.fullstack_sites) || [];
+      if (sites.length) {
+        appendCli(sites.map((s, idx) => `${idx + 1}. ${s.title} -> ${s.site_url}`).join("\n"));
+      } else {
+        appendCli("No live websites added yet — jumping to FullStack Projects...");
+      }
+      document.getElementById("fullstack").scrollIntoView({ behavior: "smooth" });
     } else if (cmd === "skills") {
       const list = (portfolioData && portfolioData.skills || [])
         .map((s) => `- ${s.title}: ${s.subtitle}`)
@@ -632,6 +861,7 @@
   });
 
   /* ---------- INIT ---------- */
+  renderQuote();
   syncResumeLinks(DEFAULT_RESUME_URL);
   applyTheme(document.documentElement.getAttribute("data-theme") || "dark", false);
   observeReveals();

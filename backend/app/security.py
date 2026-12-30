@@ -1,4 +1,5 @@
 import re
+from urllib.parse import urlparse
 
 from fastapi import HTTPException
 
@@ -57,6 +58,29 @@ def validate_mobile_number(phone: str) -> str:
             detail="Mobile number must contain between 7 and 15 digits.",
         )
     return cleaned
+
+
+def validate_website_url(url: str) -> tuple[str, str]:
+    """Validates an external http/https website URL and returns (normalized_url, host_label)."""
+    cleaned = url.strip()
+    if not cleaned:
+        raise HTTPException(status_code=422, detail="Please enter a live website URL.")
+    if any(ch in cleaned for ch in ('"', "'", "<", ">", "\n", "\r", " ")):
+        raise HTTPException(status_code=422, detail="Website URL contains invalid characters.")
+
+    lowered = cleaned.lower()
+    if lowered.startswith(("javascript:", "data:", "vbscript:", "file:")):
+        raise HTTPException(status_code=422, detail="Only http:// and https:// website URLs are allowed.")
+
+    if not lowered.startswith(("https://", "http://")):
+        cleaned = "https://" + cleaned
+
+    parsed = urlparse(cleaned)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc or "." not in parsed.netloc:
+        raise HTTPException(status_code=422, detail="Please enter a valid full website URL (e.g. https://example.com).")
+
+    host_label = parsed.netloc.replace("www.", "")
+    return cleaned, host_label
 
 
 def _validate_image_source(url: str, max_len: int, label: str) -> str:
