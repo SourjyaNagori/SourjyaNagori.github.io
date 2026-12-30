@@ -48,16 +48,15 @@
     <!-- TAB 1: PROFILE & PHOTO -->
     <section id="tab-profile" class="bg-slate-900 border border-slate-800 rounded-2xl p-6">
       <form id="profileForm" class="space-y-5">
-        <!-- Profile Picture Uploader -->
         <div class="flex flex-wrap items-center gap-5 p-4 rounded-xl bg-slate-950 border border-slate-800">
-          <div class="w-20 h-20 rounded-full overflow-hidden border-2 border-emerald-500/70 bg-slate-900 flex items-center justify-center shrink-0">
-            <img id="avatarPreview" alt="Profile Preview" class="w-full h-full object-cover hidden" />
+          <div class="w-24 h-24 rounded-2xl overflow-hidden border-2 border-emerald-500/70 bg-slate-900 flex items-center justify-center shrink-0">
+            <img id="avatarPreview" alt="Profile Preview" class="w-full h-full object-cover object-top hidden" />
             <span id="avatarInitials" class="font-mono font-bold text-emerald-400 text-lg">SN</span>
           </div>
           <div class="space-y-2 flex-1 min-w-[220px]">
             <div>
               <h2 class="text-sm font-semibold text-white">Profile Picture</h2>
-              <p class="text-xs text-slate-400">Auto-cropped and compressed (~25 KB) and stored in PostgreSQL/SQLite so it stays fast and never vanishes on server restarts.</p>
+              <p class="text-xs text-slate-400">Auto-cropped (top-centered for portraits) at 440x440px (~30 KB) and stored in PostgreSQL/SQLite for crisp Retina display.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <label class="cursor-pointer px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-semibold text-xs">
@@ -149,11 +148,17 @@
         </div>
         <textarea id="pr_summary" rows="2" required placeholder="Short recruiter-friendly summary" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm"></textarea>
         <textarea id="pr_arch" rows="2" placeholder="Architecture & engineering trade-off highlight" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm"></textarea>
-        <div class="flex items-center justify-between">
-          <label class="inline-flex items-center gap-2 text-xs text-slate-300">
-            <input id="pr_featured" type="checkbox" checked class="accent-emerald-500" />
-            Visible on public portfolio
-          </label>
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div class="flex flex-wrap items-center gap-5">
+            <label class="inline-flex items-center gap-2 text-xs text-slate-300">
+              <input id="pr_featured" type="checkbox" checked class="accent-emerald-500" />
+              Show project on portfolio
+            </label>
+            <label class="inline-flex items-center gap-2 text-xs text-sky-300">
+              <input id="pr_show_url" type="checkbox" checked class="accent-sky-500" />
+              Activate Live URL button
+            </label>
+          </div>
           <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-semibold text-xs">
             Save Project
           </button>
@@ -229,7 +234,7 @@
       }
     }
 
-    // Center-crop and compress uploaded face photo to 360x360 JPEG (~20-35 KB)
+    // Portrait-friendly crop (bias slightly upward so faces stay centered) at 440x440 JPEG
     document.getElementById("p_avatar_file").addEventListener("change", (e) => {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
@@ -237,16 +242,16 @@
       reader.onload = () => {
         const img = new Image();
         img.onload = () => {
-          const size = 360;
+          const size = 440;
           const canvas = document.createElement("canvas");
           canvas.width = size;
           canvas.height = size;
           const ctx = canvas.getContext("2d");
           const minDim = Math.min(img.width, img.height);
           const sx = (img.width - minDim) / 2;
-          const sy = (img.height - minDim) / 2;
+          const sy = Math.max(0, (img.height - minDim) * 0.2);
           ctx.drawImage(img, sx, sy, minDim, minDim, 0, 0, size, size);
-          const dataUrl = canvas.toDataURL("image/jpeg", 0.84);
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.86);
           setAvatarPreview(dataUrl);
           const kb = Math.round((dataUrl.length * 3) / 4 / 1024);
           document.getElementById("avatarSizeInfo").textContent = `Ready (~${kb} KB) — click Save Profile & Photo`;
@@ -302,23 +307,35 @@
         el.innerHTML = `<div class="text-xs text-slate-500">No projects yet.</div>`;
         return;
       }
-      el.innerHTML = state.projects.map(p => `
-        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-wrap items-start justify-between gap-4">
-          <div class="space-y-1 max-w-3xl">
-            <div class="flex items-center gap-2">
-              <span class="font-semibold text-sm text-white">${esc(p.title)}</span>
-              <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300">#${p.display_order}</span>
-              ${p.is_featured ? '<span class="text-[11px] px-2 py-0.5 rounded bg-emerald-950 text-emerald-300">Visible</span>' : '<span class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-400">Hidden</span>'}
+      el.innerHTML = state.projects.map(p => {
+        const hasUrl = Boolean((p.live_url || "").trim());
+        const urlActive = Boolean(p.show_live_url);
+        const urlBtn = hasUrl
+          ? `<button onclick="toggleProjectUrl(${p.id})" class="text-xs px-2.5 py-1 rounded border ${urlActive ? 'bg-sky-950 border-sky-700 text-sky-300 hover:bg-sky-900' : 'bg-slate-800 border-slate-700 text-slate-400 hover:bg-slate-700'}">
+               ${urlActive ? 'URL: Active' : 'URL: Deactivated'}
+             </button>`
+          : `<span class="text-[11px] px-2 py-1 rounded bg-slate-950 text-slate-500 border border-slate-800">No URL set</span>`;
+
+        return `
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-wrap items-start justify-between gap-4">
+            <div class="space-y-1 max-w-3xl">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-semibold text-sm text-white">${esc(p.title)}</span>
+                <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300">#${p.display_order}</span>
+                ${p.is_featured ? '<span class="text-[11px] px-2 py-0.5 rounded bg-emerald-950 text-emerald-300">Visible</span>' : '<span class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-400">Hidden</span>'}
+              </div>
+              <p class="text-xs text-slate-300">${esc(p.summary)}</p>
+              <p class="text-xs font-mono text-emerald-400/90">${esc(p.tech_stack)}</p>
+              ${hasUrl ? `<p class="text-[11px] font-mono ${urlActive ? 'text-sky-400' : 'text-slate-500 line-through'}">${esc(p.live_url)}</p>` : ''}
             </div>
-            <p class="text-xs text-slate-300">${esc(p.summary)}</p>
-            <p class="text-xs font-mono text-emerald-400/90">${esc(p.tech_stack)}</p>
+            <div class="flex flex-wrap items-center gap-2">
+              ${urlBtn}
+              <button onclick="editProject(${p.id})" class="text-xs px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200">Edit</button>
+              <button onclick="deleteProject(${p.id})" class="text-xs px-2.5 py-1 rounded bg-rose-950 hover:bg-rose-900 text-rose-200">Delete</button>
+            </div>
           </div>
-          <div class="flex items-center gap-2">
-            <button onclick="editProject(${p.id})" class="text-xs px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200">Edit</button>
-            <button onclick="deleteProject(${p.id})" class="text-xs px-2.5 py-1 rounded bg-rose-950 hover:bg-rose-900 text-rose-200">Delete</button>
-          </div>
-        </div>
-      `).join("");
+        `;
+      }).join("");
     }
 
     function renderEntries() {
@@ -409,6 +426,7 @@
       document.getElementById("pr_id").value = "";
       document.getElementById("projectForm").reset();
       document.getElementById("pr_featured").checked = true;
+      document.getElementById("pr_show_url").checked = true;
       document.getElementById("projectFormTitle").textContent = "Add New Project";
       document.getElementById("btnResetProject").classList.add("hidden");
     }
@@ -426,9 +444,18 @@
       document.getElementById("pr_summary").value = p.summary || "";
       document.getElementById("pr_arch").value = p.architecture_note || "";
       document.getElementById("pr_featured").checked = Boolean(p.is_featured);
+      document.getElementById("pr_show_url").checked = Boolean(p.show_live_url);
       document.getElementById("projectFormTitle").textContent = `Editing: ${p.title}`;
       document.getElementById("btnResetProject").classList.remove("hidden");
       window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    window.toggleProjectUrl = async (id) => {
+      const resp = await fetch(`/api/admin/projects/${id}/toggle-url`, { method: "PATCH" });
+      if (!resp.ok) return toast("Could not toggle project URL.", true);
+      const data = await resp.json();
+      toast(data.show_live_url ? "Project URL activated on frontend." : "Project URL deactivated on frontend.");
+      loadAll();
     };
 
     document.getElementById("projectForm").addEventListener("submit", async (e) => {
@@ -440,6 +467,7 @@
         display_order: parseInt(document.getElementById("pr_order").value, 10) || 1,
         github_url: document.getElementById("pr_github_url").value,
         live_url: document.getElementById("pr_live_url").value,
+        show_live_url: document.getElementById("pr_show_url").checked,
         summary: document.getElementById("pr_summary").value,
         architecture_note: document.getElementById("pr_arch").value,
         is_featured: document.getElementById("pr_featured").checked,

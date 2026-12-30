@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Sourjya Nagori — Backend & Systems Developer</title>
   <meta name="description" content="Portfolio of Sourjya Nagori — Backend & Systems Developer building reliable Python (FastAPI), Core PHP, SQL, and Docker web applications." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
   <script>
     (function () {
       var saved = localStorage.getItem("portfolio_theme");
@@ -13,12 +16,17 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=5" />
 </head>
 <body>
-  <!-- SUBTLE AMBIENT BACKGROUND -->
+  <!-- SOBER BLURRED WORKSPACE BACKGROUND + GLASS SCRIM -->
+  <div class="bg-photo" aria-hidden="true"></div>
+  <div class="bg-scrim" aria-hidden="true"></div>
   <div class="bg-grid" aria-hidden="true"></div>
   <div class="bg-orb" aria-hidden="true"></div>
+
+  <!-- SCROLL PROGRESS BAR -->
+  <div id="scrollProgress" class="scroll-progress" aria-hidden="true"></div>
 
   <!-- ULTRA-FAST TERMINAL BOOT INTRO (~1.2s, skippable, runs once per session) -->
   <div id="boot-screen" class="boot-screen" role="dialog" aria-label="System boot intro">
@@ -64,23 +72,28 @@
   </header>
 
   <main id="top">
-    <!-- HERO SECTION WITH ANIMATED PROFILE PORTRAIT + INTERACTIVE MINI-CLI -->
+    <!-- HERO SECTION WITH PROFESSIONAL PORTRAIT + TYPING NAME + INTERACTIVE MINI-CLI -->
     <section class="hero container">
       <div class="hero-copy reveal">
         <div class="hero-identity">
-          <div class="avatar-ring" aria-label="Profile portrait">
-            <div class="avatar-inner">
-              <img id="heroAvatarImg" alt="Sourjya Nagori" class="avatar-img hidden" decoding="async" />
-              <span id="heroAvatarFallback" class="avatar-initials">SN</span>
+          <div class="portrait-wrap" aria-label="Profile portrait">
+            <div class="portrait-ring">
+              <div class="portrait-frame">
+                <img id="heroAvatarImg" alt="Sourjya Nagori" class="avatar-img hidden" decoding="async" />
+                <span id="heroAvatarFallback" class="avatar-initials">SN</span>
+              </div>
             </div>
+            <span class="portrait-status" title="Available for opportunities"></span>
           </div>
 
-          <div>
+          <div class="identity-meta">
             <div class="avail-badge">
               <span class="pulse-dot"></span>
               <span id="heroAvailability">Open to Remote Backend &amp; Full-Stack Roles</span>
             </div>
-            <h1 id="heroName" class="hero-title">Sourjya Nagori</h1>
+            <h1 id="heroName" class="hero-title" aria-label="Sourjya Nagori">
+              <span id="heroNameText" class="typed-name">Sourjya Nagori</span><span class="typing-cursor" aria-hidden="true"></span>
+            </h1>
             <p class="hero-subtitle">
               <span id="heroRole">Backend &amp; Systems Developer</span>
               <span class="sep">·</span>
@@ -102,7 +115,7 @@
       </div>
 
       <!-- INTERACTIVE MINI-CLI WIDGET -->
-      <aside class="cli-card reveal" style="--delay: 120ms" aria-label="Interactive portfolio terminal">
+      <aside class="cli-card reveal" style="--delay: 140ms" aria-label="Interactive portfolio terminal">
         <div class="cli-header">
           <span class="boot-dots"><i></i><i></i><i></i></span>
           <span class="cli-title">guest@sourjya:~</span>
@@ -260,7 +273,7 @@
     </div>
   </div>
 
-  <script src="./config.js?v=3"></script>
-  <script src="./app.js" defer></script>
+  <script src="./config.js?v=5"></script>
+  <script src="./app.js?v=5" defer></script>
 </body>
 </html>

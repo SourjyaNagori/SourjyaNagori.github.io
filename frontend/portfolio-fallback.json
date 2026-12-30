@@ -9,6 +9,7 @@
     "github_url": "https://github.com/SourjyaNagori",
     "linkedin_url": "",
     "resume_url": "",
+    "avatar_url": "",
     "default_theme": "dark",
     "boot_lines_list": [
       "booting sourjya.dev kernel v1.0 ...",
@@ -25,48 +26,84 @@
       "summary": "Self-hosted OTT, utility, and UPI AutoPay subscription tracker with automated 10-day advance Email and Telegram renewal alerts.",
       "architecture_note": "Dual SQLite/PostgreSQL adapter, composite unique idempotency keys on alert_logs, and zero-cost daily scheduling via GitHub Actions cron + Render Docker.",
       "tech_list": ["Python", "FastAPI", "PostgreSQL", "SQLite", "Docker", "GitHub Actions"],
-      "github_url": "https://github.com/SourjyaNagori/subradar-alerts",
       "live_url": ""
     },
     {
       "id": 2,
-      "title": "University Admission & Exam Portals",
-      "slug": "university-exam-portals",
-      "summary": "Production multi-course student admission, online fee payment, examination form-fillup, and dynamic certificate generation systems serving public universities.",
-      "architecture_note": "Core PHP and raw SQL tuned for high-concurrency deadline traffic, webhook-safe payment reconciliation, and automated PDF/captcha verification workflows.",
-      "tech_list": ["Core PHP", "MySQL", "Linux", "Nginx/Apache", "Payment & SMS Gateways"],
-      "github_url": "https://github.com/SourjyaNagori",
-      "live_url": ""
+      "title": "TradeNXT Market Intelligence Suite",
+      "slug": "tradenxt-platform",
+      "summary": "Automated market intelligence and subscription web platform featuring live NSE F&O sectoral heatmaps, Camarilla R4 scanners, Razorpay payments, and webhook execution bridges.",
+      "architecture_note": "Core PHP and MySQL architecture with role-based admin controls, AJAX analytics, automated 30-day membership expiration crons, and Telegram integration.",
+      "tech_list": ["Core PHP", "MySQL", "Python", "Razorpay", "Webhooks", "Linux"],
+      "live_url": "https://tradenxt.blissenterprise.in"
     },
     {
       "id": 3,
-      "title": "Automated Market Data & Execution Pipelines",
-      "slug": "market-data-pipelines",
-      "summary": "Real-time WebSocket options/futures data ingestion pipelines, webhook execution listeners, and self-hosted analytics dashboards.",
-      "architecture_note": "Event-driven Python workers streaming live feeds, containerized Linux/Docker deployment behind Cloudflare, and deterministic validation checks.",
-      "tech_list": ["Python", "WebSockets", "REST APIs", "Docker", "Linux", "Cloudflare"],
-      "github_url": "https://github.com/SourjyaNagori",
+      "title": "University Admission & Exam Portals",
+      "slug": "university-exam-portals",
+      "summary": "Production multi-course student admission, online fee payment, examination form-fillup, script tracking, and automated provisional certificate systems for public universities.",
+      "architecture_note": "Core PHP and raw SQL tuned for high-concurrency deadline traffic, webhook-safe payment reconciliation, and TCPDF/FPDF captcha-verified certificate workflows.",
+      "tech_list": ["Core PHP", "MySQL", "TCPDF/FPDF", "Payment & SMS Gateways", "Linux"],
+      "live_url": ""
+    },
+    {
+      "id": 4,
+      "title": "JournalIt — Trading Analytics & P&L Journal",
+      "slug": "journalit-analytics",
+      "summary": "Web-based trade journaling and performance analytics platform tracking cumulative equity curves, win/loss distribution, and execution discipline metrics.",
+      "architecture_note": "Fast relational query layer for multi-account P&L aggregation, lightweight interactive charts, and clean session management hosted on Linux/Cloudflare.",
+      "tech_list": ["PHP", "MySQL", "JavaScript", "Chart Analytics", "Cloudflare"],
+      "live_url": "https://journalit.blissenterprise.in"
+    },
+    {
+      "id": 5,
+      "title": "LotCalc — Multi-Asset Risk & Position Calculator",
+      "slug": "lotcalc-risk-engine",
+      "summary": "Responsive Forex and CFD position sizing and risk-management web app built for instant trade sizing before order execution.",
+      "architecture_note": "Python backend served via Gunicorn behind Apache and Cloudflare with zero-latency deterministic risk calculations across currency pairs and indices.",
+      "tech_list": ["Python", "Gunicorn", "Apache", "JavaScript", "Cloudflare"],
+      "live_url": "https://lotcalc.blissenterprise.in"
+    },
+    {
+      "id": 6,
+      "title": "Real-Time Options GEX & Order Flow Pipeline",
+      "slug": "realtime-gex-pipeline",
+      "summary": "Automated Python WebSocket ingestion pipeline computing live Gamma Exposure (GEX) regimes, Call/Put walls, and Zero Gamma levels for intraday charting.",
+      "architecture_note": "Event-driven DXLink/API WebSocket consumer, low-latency state calculations, and containerized 24/7 Docker + Linux infrastructure.",
+      "tech_list": ["Python", "WebSockets", "REST APIs", "Docker", "Linux"],
       "live_url": ""
     }
   ],
   "skills": [
-    { "category": "Backend", "title": "Python & FastAPI", "subtitle": "REST APIs, async workers, Pytest, Pydantic" },
-    { "category": "Backend", "title": "Core PHP (7.4 / 8.x)", "subtitle": "Production web apps, payment & SMS gateways, PDF engines" },
-    { "category": "Database", "title": "MySQL & PostgreSQL", "subtitle": "Raw SQL, schema design, indexing, migrations, SQLite" },
+    { "category": "Backend", "title": "Python & FastAPI", "subtitle": "REST APIs, WebSockets, async workers, Pytest, Gunicorn" },
+    { "category": "Backend", "title": "Core PHP (7.4 / 8.x)", "subtitle": "Production portals, Razorpay/Cashfree & SMS gateways, TCPDF/FPDF" },
+    { "category": "Database", "title": "MySQL & PostgreSQL", "subtitle": "Raw SQL optimization, schema design, indexing, migrations, SQLite" },
     { "category": "Infra & DevOps", "title": "Linux, Docker & Networking", "subtitle": "Ubuntu/CloudLinux, Nginx, Apache, Cloudflare, CCNA certified" }
   ],
   "experience": [
     {
-      "title": "Independent Systems & Automation Developer",
-      "subtitle": "Web Platforms & Algorithmic Tools",
+      "title": "Full-Stack & Algorithmic Systems Developer",
+      "subtitle": "Independent / Bliss Enterprise & SK Infotech",
       "timeframe": "Present",
-      "description": "Designing and deploying self-hosted Python/PHP web apps, real-time API pipelines, and cloud infrastructure."
+      "description": "Architecting and operating self-hosted Python/PHP web platforms (TradeNXT, JournalIt, LotCalc), automated market-data WebSocket pipelines, and Dockerized Linux servers."
     },
     {
       "title": "Senior PHP Developer",
-      "subtitle": "University & Enterprise Web Portals",
+      "subtitle": "University & Academic Examination Platforms",
       "timeframe": "Prior",
-      "description": "Built and maintained admission, examination, and automated result/certificate portals with payment and SMS gateway integrations."
+      "description": "Built multi-course online admission systems, examination form-fillup and script management portals, payment/SMS gateway integrations, and automated certificate verification workflows."
+    },
+    {
+      "title": "Project Assistant — Examination & Server Ops",
+      "subtitle": "University IT & Examination Operations",
+      "timeframe": "Earlier",
+      "description": "Managed end-to-end university examination processing, Linux/Windows server administration, network troubleshooting, and statistical reporting using Visual FoxPro 9.0 and Visual Basic."
+    },
+    {
+      "title": "Web Development & Operations Intern",
+      "subtitle": "Academic Web & Assessment Operations",
+      "timeframe": "Earlier",
+      "description": "Maintained institutional websites, supported confidential question paper printing workflows, and handled high-accuracy OMR examination evaluation operations."
     }
   ]
 }

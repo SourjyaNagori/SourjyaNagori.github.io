@@ -14,6 +14,7 @@ DEFAULT_PROJECTS = [
         "Python, FastAPI, PostgreSQL, SQLite, Docker, GitHub Actions",
         "",
         "",
+        True,
         1,
         True,
     ),
@@ -25,6 +26,7 @@ DEFAULT_PROJECTS = [
         "Core PHP, MySQL, Python, Razorpay, Webhooks, Linux",
         "",
         "https://tradenxt.blissenterprise.in",
+        True,
         2,
         True,
     ),
@@ -36,6 +38,7 @@ DEFAULT_PROJECTS = [
         "Core PHP, MySQL, TCPDF/FPDF, Payment & SMS Gateways, Linux",
         "",
         "",
+        True,
         3,
         True,
     ),
@@ -47,6 +50,7 @@ DEFAULT_PROJECTS = [
         "PHP, MySQL, JavaScript, Chart Analytics, Cloudflare",
         "",
         "https://journalit.blissenterprise.in",
+        True,
         4,
         True,
     ),
@@ -58,6 +62,7 @@ DEFAULT_PROJECTS = [
         "Python, Gunicorn, Apache, JavaScript, Cloudflare",
         "",
         "https://lotcalc.blissenterprise.in",
+        True,
         5,
         True,
     ),
@@ -69,6 +74,7 @@ DEFAULT_PROJECTS = [
         "Python, WebSockets, REST APIs, Docker, Linux",
         "",
         "",
+        True,
         6,
         True,
     ),
@@ -231,6 +237,7 @@ def init_db(
                 tech_stack          VARCHAR(255) NOT NULL,
                 github_url          VARCHAR(255) DEFAULT '',
                 live_url            VARCHAR(255) DEFAULT '',
+                show_live_url       BOOLEAN DEFAULT TRUE,
                 display_order       INTEGER DEFAULT 1,
                 is_featured         BOOLEAN DEFAULT TRUE,
                 created_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -264,9 +271,9 @@ def init_db(
         for stmt in statements:
             db.execute(stmt)
 
-        # Seamless schema upgrades for existing local SQLite or live Neon Postgres DBs
         _ensure_column(db, "site_profile", "avatar_url", "TEXT DEFAULT ''")
         _ensure_column(db, "contact_messages", "phone", "VARCHAR(32) DEFAULT ''")
+        _ensure_column(db, "projects", "show_live_url", "BOOLEAN DEFAULT TRUE")
 
 
 def sync_default_catalog(
@@ -284,9 +291,9 @@ def sync_default_catalog(
                     """
                     INSERT INTO projects (
                         title, slug, summary, architecture_note, tech_stack,
-                        github_url, live_url, display_order, is_featured
+                        github_url, live_url, show_live_url, display_order, is_featured
                     )
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     p,
                 )

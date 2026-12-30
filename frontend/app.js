@@ -3,9 +3,15 @@
 
   const API_BASE = ((window.PORTFOLIO_CONFIG && window.PORTFOLIO_CONFIG.API_BASE_URL) || "").replace(/\/$/, "");
   const DEFAULT_RESUME_URL = "./assets/Sourjya_Nagori_Resume.pdf";
+  const CLIENT_UNSAFE_RE = /(<|>|#!\/|\$\([^)]+\)|`[^`]+`|&&|\|\||;\s*(rm|sh|bash|wget|curl|chmod)\b|\/bin\/(ba)?sh|powershell|cmd\.exe|javascript:|eval\s*\(|exec\s*\(|union\s+select|drop\s+table)/i;
+
   let currentResumeUrl = DEFAULT_RESUME_URL;
   let portfolioData = null;
   let bootTimers = [];
+  let typeTimer = null;
+  let lastTypedName = "";
+  let pendingNameToType = "Sourjya Nagori";
+  let bootFinished = false;
   const cmdHistory = [];
   let historyIdx = -1;
 
@@ -15,6 +21,87 @@
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
+  }
+
+  /* ---------- SCROLL PROGRESS BAR ---------- */
+  const progressBar = document.getElementById("scrollProgress");
+  window.addEventListener("scroll", () => {
+    const doc = document.documentElement;
+    const total = doc.scrollHeight - doc.clientHeight;
+    const pct = total > 0 ? Math.min(100, (window.scrollY / total) * 100) : 0;
+    if (progressBar) progressBar.style.width = `${pct}%`;
+  }, { passive: true });
+
+  /* ---------- TYPING CURSOR ANIMATION FOR NAME ---------- */
+  function typeHeroName(targetName, force = false) {
+    const nameEl = document.getElementById("heroNameText");
+    const headingEl = document.getElementById("heroName");
+    if (!nameEl) return;
+
+    const clean = (targetName || "Sourjya Nagori").trim();
+    pendingNameToType = clean;
+    if (headingEl) headingEl.setAttribute("aria-label", clean);
+
+    const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) {
+      nameEl.textContent = clean;
+      lastTypedName = clean;
+      return;
+    }
+    if (!bootFinished) {
+      nameEl.textContent = "";
+      return;
+    }
+    if (!force && lastTypedName === clean) {
+      nameEl.textContent = clean;
+      return;
+    }
+
+    clearTimeout(typeTimer);
+    lastTypedName = clean;
+    nameEl.textContent = "";
+    let idx = 0;
+
+    function step() {
+      if (idx <= clean.length) {
+        nameEl.textContent = clean.slice(0, idx);
+        idx += 1;
+        typeTimer = setTimeout(step, 68);
+      }
+    }
+    step();
+  }
+
+  /* ---------- SCROLL REVEAL OBSERVER ---------- */
+  const revealObserver = "IntersectionObserver" in window
+    ? new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("visible");
+            revealObserver.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.08 })
+    : null;
+
+  function observeReveals() {
+    document.querySelectorAll(".reveal:not(.visible)").forEach((el) => {
+      if (revealObserver) {
+        revealObserver.observe(el);
+      } else {
+        el.classList.add("visible");
+      }
+    });
+  }
+
+  function bindCardSpotlight() {
+    document.querySelectorAll(".project-card").forEach((card) => {
+      card.addEventListener("mousemove", (e) => {
+        const rect = card.getBoundingClientRect();
+        card.style.setProperty("--mx", `${e.clientX - rect.left}px`);
+        card.style.setProperty("--my", `${e.clientY - rect.top}px`);
+      });
+    });
   }
 
   /* ---------- THEME SWITCHER ---------- */
@@ -72,6 +159,42 @@
     if (e.target === resumeModal) closeResumeModal();
   });
 
+  /* ---------- PROFILE AVATAR ---------- */
+  function renderAvatar(fullName, avatarUrl) {
+    const img = document.getElementById("heroAvatarImg");
+    const fallback = document.getElementById("heroAvatarFallback");
+    const initials = (fullName || "SN")
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0].toUpperCase())
+      .join("");
+    fallback.textContent = initials || "SN";
+
+    if (avatarUrl && avatarUrl.trim()) {
+      const cleanSrc = avatarUrl.trim();
+      img.alt = fullName || "Profile photo";
+      img.onload = () => {
+        img.classList.remove("hidden");
+        fallback.classList.add("hidden");
+      };
+      img.onerror = () => {
+        img.classList.add("hidden");
+        fallback.classList.remove("hidden");
+      };
+      if (img.getAttribute("src") !== cleanSrc) {
+        img.src = cleanSrc;
+      } else if (img.complete && img.naturalWidth > 0) {
+        img.classList.remove("hidden");
+        fallback.classList.add("hidden");
+      }
+    } else {
+      img.removeAttribute("src");
+      img.classList.add("hidden");
+      fallback.classList.remove("hidden");
+    }
+  }
+
   /* ---------- BOOT INTRO ---------- */
   const bootScreen = document.getElementById("boot-screen");
   const bootOutput = document.getElementById("bootOutput");
@@ -81,15 +204,20 @@
     bootTimers = [];
     sessionStorage.setItem("boot_seen", "1");
     bootScreen.classList.add("done");
+    bootFinished = true;
+    typeHeroName(pendingNameToType, true);
   }
 
   function runBootIntro(lines, force = false) {
     const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduced || (!force && sessionStorage.getItem("boot_seen") === "1")) {
       bootScreen.classList.add("done");
+      bootFinished = true;
+      typeHeroName(pendingNameToType, true);
       return;
     }
 
+    bootFinished = false;
     bootTimers.forEach(clearTimeout);
     bootTimers = [];
     bootOutput.innerHTML = "";
@@ -140,14 +268,17 @@
       applyTheme(p.default_theme, false);
     }
 
-    document.title = `${p.full_name} — ${p.role_title}`;
+    const displayName = p.full_name || "Sourjya Nagori";
+    document.title = `${displayName} — ${p.role_title}`;
     document.getElementById("heroAvailability").textContent = p.availability_badge || "";
-    document.getElementById("heroName").textContent = p.full_name || "Sourjya Nagori";
     document.getElementById("heroRole").textContent = p.role_title || "";
     document.getElementById("heroLocation").textContent = p.location || "";
     document.getElementById("heroBio").textContent = p.bio || "";
-    document.getElementById("footerName").textContent = p.full_name || "Sourjya Nagori";
+    document.getElementById("footerName").textContent = displayName;
     document.getElementById("footerYear").textContent = String(new Date().getFullYear());
+
+    typeHeroName(displayName, false);
+    renderAvatar(displayName, p.avatar_url);
 
     const emailLink = document.getElementById("contactEmailLink");
     emailLink.textContent = p.email || "";
@@ -169,34 +300,35 @@
     setOptLink("linkLinkedin", p.linkedin_url);
     if (p.github_url) document.getElementById("footerGithub").href = p.github_url;
 
+    // Projects (respect per-project show_live_url flag; Source Code intentionally hidden)
     const projectsGrid = document.getElementById("projectsGrid");
     const projects = data.projects || [];
-    projectsGrid.innerHTML = projects.map((pr) => {
+    projectsGrid.innerHTML = projects.map((pr, idx) => {
       const tags = (pr.tech_list || String(pr.tech_stack || "").split(","))
         .map((t) => t.trim()).filter(Boolean)
         .map((t) => `<span class="tag">${esc(t)}</span>`).join("");
 
-      const links = [
-        pr.live_url ? `<a href="${esc(pr.live_url)}" target="_blank" rel="noopener">Live Demo ↗</a>` : "",
-        pr.github_url ? `<a href="${esc(pr.github_url)}" target="_blank" rel="noopener">Source Code ↗</a>` : ""
-      ].filter(Boolean).join("");
+      const urlActive = pr.show_live_url !== false && Boolean((pr.live_url || "").trim());
+      const actionHtml = urlActive
+        ? `<div class="project-links"><a href="${esc(pr.live_url)}" target="_blank" rel="noopener">Live Demo ↗</a></div>`
+        : `<div class="project-links"><span class="prod-pill">Production System</span></div>`;
 
       return `
-        <article class="project-card">
+        <article class="project-card reveal" style="--delay: ${(idx % 3) * 80}ms">
           <div class="project-head">
             <h3 class="project-title">${esc(pr.title)}</h3>
           </div>
           <p class="project-summary">${esc(pr.summary)}</p>
           ${pr.architecture_note ? `<div class="arch-box"><strong>Architecture &amp; Trade-offs</strong>${esc(pr.architecture_note)}</div>` : ""}
           <div class="tags">${tags}</div>
-          ${links ? `<div class="project-links">${links}</div>` : ""}
+          ${actionHtml}
         </article>
       `;
     }).join("");
 
     const skillsList = document.getElementById("skillsList");
-    skillsList.innerHTML = (data.skills || []).map((s) => `
-      <div class="skill-card">
+    skillsList.innerHTML = (data.skills || []).map((s, idx) => `
+      <div class="skill-card reveal" style="--delay: ${idx * 70}ms">
         <div class="skill-cat">${esc(s.category)}</div>
         <div class="skill-title">${esc(s.title)}</div>
         <p class="skill-sub">${esc(s.subtitle)}</p>
@@ -204,8 +336,8 @@
     `).join("");
 
     const expList = document.getElementById("experienceList");
-    expList.innerHTML = (data.experience || []).map((e) => `
-      <div class="timeline-item">
+    expList.innerHTML = (data.experience || []).map((e, idx) => `
+      <div class="timeline-item reveal" style="--delay: ${idx * 80}ms">
         <div class="tl-top">
           <h3 class="tl-title">${esc(e.title)}</h3>
           ${e.timeframe ? `<span class="tl-time">${esc(e.timeframe)}</span>` : ""}
@@ -214,16 +346,21 @@
         ${e.description ? `<p class="tl-desc">${esc(e.description)}</p>` : ""}
       </div>
     `).join("");
+
+    observeReveals();
+    bindCardSpotlight();
   }
 
   /* ---------- STALE-WHILE-REVALIDATE DATA LOADER ---------- */
   async function loadPortfolioData() {
     try {
-      const res = await fetch("./portfolio-fallback.json");
+      const res = await fetch("./portfolio-fallback.json", { cache: "no-store" });
       if (res.ok) {
         const fallback = await res.json();
         renderPortfolio(fallback);
         runBootIntro(fallback.profile && fallback.profile.boot_lines_list);
+      } else {
+        runBootIntro([]);
       }
     } catch (_) {
       runBootIntro([]);
@@ -232,9 +369,9 @@
     if (!API_BASE) return;
 
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 8000);
+    const timer = setTimeout(() => controller.abort(), 45000);
     try {
-      const liveRes = await fetch(`${API_BASE}/api/public/portfolio`, { signal: controller.signal });
+      const liveRes = await fetch(`${API_BASE}/api/public/portfolio`, { signal: controller.signal, cache: "no-store" });
       if (liveRes.ok) {
         const liveData = await liveRes.json();
         renderPortfolio(liveData);
@@ -330,7 +467,7 @@
     btn.addEventListener("click", () => runCliCommand(btn.dataset.cmd));
   });
 
-  /* ---------- CONTACT FORM ---------- */
+  /* ---------- CONTACT FORM WITH CLIENT + SERVER ANTI-SCRIPT GUARD ---------- */
   document.getElementById("contactForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const feedback = document.getElementById("contactFeedback");
@@ -346,10 +483,21 @@
     const payload = {
       name: String(fd.get("name") || "").trim(),
       email: String(fd.get("email") || "").trim(),
+      phone: String(fd.get("phone") || "").trim(),
       subject: String(fd.get("subject") || "").trim(),
       message: String(fd.get("message") || "").trim(),
       website: String(fd.get("website") || "").trim(),
     };
+
+    if (
+      CLIENT_UNSAFE_RE.test(payload.name) ||
+      CLIENT_UNSAFE_RE.test(payload.subject) ||
+      CLIENT_UNSAFE_RE.test(payload.message)
+    ) {
+      feedback.className = "form-feedback err";
+      feedback.textContent = "Blocked: scripts, HTML tags, or shell commands are not allowed.";
+      return;
+    }
 
     btn.disabled = true;
     btn.textContent = "Sending...";
@@ -383,5 +531,6 @@
   /* ---------- INIT ---------- */
   syncResumeLinks(DEFAULT_RESUME_URL);
   applyTheme(document.documentElement.getAttribute("data-theme") || "dark", false);
+  observeReveals();
   loadPortfolioData();
 })();

@@ -42,7 +42,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(
     title="Sourjya Portfolio CMS & API",
     description="Backend API, Contact Inbox, and Admin Panel powering sourjyanagori.github.io",
-    version="1.1.0",
+    version="1.2.0",
     lifespan=lifespan,
 )
 
@@ -80,6 +80,7 @@ class ProjectPayload(BaseModel):
     tech_stack: str = Field(..., min_length=1, max_length=255)
     github_url: str = Field("", max_length=255)
     live_url: str = Field("", max_length=255)
+    show_live_url: bool = True
     display_order: int = Field(1, ge=1, le=99)
     is_featured: bool = True
 
@@ -106,6 +107,10 @@ class ContactSubmission(BaseModel):
 def _slugify(value: str) -> str:
     clean = re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")
     return clean or "project"
+
+
+def _bool_default_true(val: Any) -> bool:
+    return True if val is None else bool(val)
 
 
 def _notify_telegram_contact(name: str, email: str, phone: str, subject: str, message: str) -> None:
@@ -152,14 +157,20 @@ def _build_public_payload() -> dict[str, Any]:
         for line in str((profile or {}).get("boot_lines") or "").splitlines()
         if line.strip()
     ]
-    formatted_projects = [
-        {
-            **p,
-            "is_featured": bool(p["is_featured"]),
-            "tech_list": [t.strip() for t in str(p["tech_stack"]).split(",") if t.strip()],
-        }
-        for p in projects
-    ]
+    formatted_projects = []
+    for p in projects:
+        show_url = _bool_default_true(p.get("show_live_url"))
+        formatted_projects.append(
+            {
+                **p,
+                "is_featured": bool(p["is_featured"]),
+                "show_live_url": show_url,
+                # Only expose live_url publicly when URL display is activated
+                "live_url": p.get("live_url", "") if show_url else "",
+                "tech_list": [t.strip() for t in str(p["tech_stack"]).split(",") if t.strip()],
+            }
+        )
+
     skills = [e for e in entries if e["entry_type"] == "skill"]
     experience = [e for e in entries if e["entry_type"] == "experience"]
 
@@ -193,7 +204,6 @@ def get_public_portfolio():
 
 @app.post("/api/public/contact", status_code=201)
 def submit_contact_message(payload: ContactSubmission):
-    # Honeypot triggered by automated bots
     if payload.website.strip():
         return {"received": True, "message": "Thank you for reaching out."}
 
@@ -304,7 +314,14 @@ def admin_overview(_: str = Depends(require_admin_api)):
 
     return {
         "profile": profile,
-        "projects": [{**p, "is_featured": bool(p["is_featured"])} for p in projects],
+        "projects": [
+            {
+                **p,
+                "is_featured": bool(p["is_featured"]),
+                "show_live_url": _bool_default_true(p.get("show_live_url")),
+            }
+            for p in projects
+        ],
         "entries": entries,
         "messages": [{**m, "is_read": bool(m["is_read"])} for m in messages],
     }
@@ -312,7 +329,6 @@ def admin_overview(_: str = Depends(require_admin_api)):
 
 @app.post("/api/admin/seed-defaults")
 def admin_sync_defaults(_: str = Depends(require_admin_api)):
-    """Adds any newly introduced default projects or experience rows without touching existing edits."""
     return sync_default_catalog()
 
 
@@ -367,9 +383,9 @@ def admin_create_project(payload: ProjectPayload, _: str = Depends(require_admin
             """
             INSERT INTO projects (
                 title, slug, summary, architecture_note, tech_stack,
-                github_url, live_url, display_order, is_featured
+                github_url, live_url, show_live_url, display_order, is_featured
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             RETURNING *
             """,
             (
@@ -380,6 +396,7 @@ def admin_create_project(payload: ProjectPayload, _: str = Depends(require_admin
                 payload.tech_stack.strip(),
                 payload.github_url.strip(),
                 payload.live_url.strip(),
+                payload.show_live_url,
                 payload.display_order,
                 payload.is_featured,
             ),
@@ -402,7 +419,7 @@ def admin_update_project(
             """
             UPDATE projects
             SET title = ?, slug = ?, summary = ?, architecture_note = ?,
-                tech_stack = ?, github_url = ?, live_url = ?,
+                tech_stack = ?, github_url = ?, live_url = ?, show_live_url = ?,
                 display_order = ?, is_featured = ?
             WHERE id = ?
             """,
@@ -414,12 +431,25 @@ def admin_update_project(
                 payload.tech_stack.strip(),
                 payload.github_url.strip(),
                 payload.live_url.strip(),
+                payload.show_live_url,
                 payload.display_order,
                 payload.is_featured,
                 project_id,
             ),
         )
     return {"saved": True, "id": project_id}
+
+
+@app.patch("/api/admin/projects/{project_id}/toggle-url")
+def admin_toggle_project_url(project_id: int, _: str = Depends(require_admin_api)):
+    """One-click activate/deactivate for a project's live URL without deleting the saved link."""
+    with get_db() as db:
+        existing = db.fetchone("SELECT id, show_live_url FROM projects WHERE id = ?", (project_id,))
+        if not existing:
+            raise HTTPException(status_code=404, detail="Project not found")
+        new_state = not _bool_default_true(existing.get("show_live_url"))
+        db.execute("UPDATE projects SET show_live_url = ? WHERE id = ?", (new_state, project_id))
+    return {"id": project_id, "show_live_url": new_state}
 
 
 @app.delete("/api/admin/projects/{project_id}")

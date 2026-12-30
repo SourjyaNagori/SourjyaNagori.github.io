@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS projects (
     tech_stack          VARCHAR(255) NOT NULL,
     github_url          VARCHAR(255) DEFAULT '',
     live_url            VARCHAR(255) DEFAULT '',
+    show_live_url       BOOLEAN DEFAULT TRUE,
     display_order       INTEGER DEFAULT 1,
     is_featured         BOOLEAN DEFAULT TRUE,
     created_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP
