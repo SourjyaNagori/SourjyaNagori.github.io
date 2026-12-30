@@ -16,6 +16,10 @@
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
+  <!-- SUBTLE AMBIENT BACKGROUND -->
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-orb" aria-hidden="true"></div>
+
   <!-- ULTRA-FAST TERMINAL BOOT INTRO (~1.2s, skippable, runs once per session) -->
   <div id="boot-screen" class="boot-screen" role="dialog" aria-label="System boot intro">
     <div class="boot-window">
@@ -60,20 +64,30 @@
   </header>
 
   <main id="top">
-    <!-- HERO SECTION + OPTIONAL INTERACTIVE MINI-CLI -->
+    <!-- HERO SECTION WITH ANIMATED PROFILE PORTRAIT + INTERACTIVE MINI-CLI -->
     <section class="hero container">
-      <div class="hero-copy">
-        <div class="avail-badge">
-          <span class="pulse-dot"></span>
-          <span id="heroAvailability">Open to Remote Backend &amp; Full-Stack Roles</span>
-        </div>
+      <div class="hero-copy reveal">
+        <div class="hero-identity">
+          <div class="avatar-ring" aria-label="Profile portrait">
+            <div class="avatar-inner">
+              <img id="heroAvatarImg" alt="Sourjya Nagori" class="avatar-img hidden" decoding="async" />
+              <span id="heroAvatarFallback" class="avatar-initials">SN</span>
+            </div>
+          </div>
 
-        <h1 id="heroName" class="hero-title">Sourjya Nagori</h1>
-        <p class="hero-subtitle">
-          <span id="heroRole">Backend &amp; Systems Developer</span>
-          <span class="sep">·</span>
-          <span id="heroLocation">Kolkata, India (Remote-Ready)</span>
-        </p>
+          <div>
+            <div class="avail-badge">
+              <span class="pulse-dot"></span>
+              <span id="heroAvailability">Open to Remote Backend &amp; Full-Stack Roles</span>
+            </div>
+            <h1 id="heroName" class="hero-title">Sourjya Nagori</h1>
+            <p class="hero-subtitle">
+              <span id="heroRole">Backend &amp; Systems Developer</span>
+              <span class="sep">·</span>
+              <span id="heroLocation">Kolkata, India (Remote-Ready)</span>
+            </p>
+          </div>
+        </div>
 
         <p id="heroBio" class="hero-bio"></p>
 
@@ -88,7 +102,7 @@
       </div>
 
       <!-- INTERACTIVE MINI-CLI WIDGET -->
-      <aside class="cli-card" aria-label="Interactive portfolio terminal">
+      <aside class="cli-card reveal" style="--delay: 120ms" aria-label="Interactive portfolio terminal">
         <div class="cli-header">
           <span class="boot-dots"><i></i><i></i><i></i></span>
           <span class="cli-title">guest@sourjya:~</span>
@@ -117,7 +131,7 @@
 
     <!-- FEATURED PROJECTS -->
     <section id="projects" class="section container">
-      <div class="section-head">
+      <div class="section-head reveal">
         <p class="eyebrow">01 / PRODUCTION &amp; OPEN-SOURCE</p>
         <h2>Featured Engineering Projects</h2>
         <p class="section-desc">Real systems built for reliability, clean SQL modeling, and low-overhead deployment.</p>
@@ -129,7 +143,7 @@
     <section id="skills" class="section container">
       <div class="two-col">
         <div>
-          <div class="section-head">
+          <div class="section-head reveal">
             <p class="eyebrow">02 / CORE STACK</p>
             <h2>Technical Skills</h2>
           </div>
@@ -137,7 +151,7 @@
         </div>
 
         <div id="experience">
-          <div class="section-head">
+          <div class="section-head reveal">
             <p class="eyebrow">03 / BACKGROUND</p>
             <h2>Experience</h2>
           </div>
@@ -149,7 +163,7 @@
     <!-- CONTACT SECTION -->
     <section id="contact" class="section container">
       <div class="contact-wrap">
-        <div class="contact-info">
+        <div class="contact-info reveal">
           <p class="eyebrow">04 / CONNECT</p>
           <h2>Let's Talk Engineering</h2>
           <p class="section-desc">
@@ -176,28 +190,35 @@
           </div>
         </div>
 
-        <form id="contactForm" class="contact-form">
+        <form id="contactForm" class="contact-form reveal" style="--delay: 100ms">
           <input type="text" name="website" tabindex="-1" autocomplete="off" class="hp-field" aria-hidden="true" />
 
           <div class="form-row">
             <div class="field">
               <label for="cName">Your Name</label>
-              <input id="cName" name="name" type="text" required minlength="2" placeholder="Jane Doe" />
+              <input id="cName" name="name" type="text" required minlength="2" maxlength="120" placeholder="Jane Doe" />
             </div>
             <div class="field">
               <label for="cEmail">Email Address</label>
-              <input id="cEmail" name="email" type="email" required placeholder="jane@company.com" />
+              <input id="cEmail" name="email" type="email" required maxlength="255" placeholder="jane@company.com" />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="field">
+              <label for="cPhone">Mobile Number</label>
+              <input id="cPhone" name="phone" type="tel" required minlength="7" maxlength="24" pattern="[0-9+\-\s()]{7,24}" placeholder="+91 98765 43210" />
+            </div>
+            <div class="field">
+              <label for="cSubject">Subject / Role (optional)</label>
+              <input id="cSubject" name="subject" type="text" maxlength="180" placeholder="Backend Developer — Remote" />
             </div>
           </div>
 
           <div class="field">
-            <label for="cSubject">Subject / Role (optional)</label>
-            <input id="cSubject" name="subject" type="text" placeholder="Backend Developer — Remote" />
-          </div>
-
-          <div class="field">
-            <label for="cMessage">Message</label>
-            <textarea id="cMessage" name="message" rows="4" required minlength="5" placeholder="Share role details, project context, or preferred time to connect..."></textarea>
+            <label for="cMessage">Message / Description</label>
+            <textarea id="cMessage" name="message" rows="4" required minlength="5" maxlength="2000" placeholder="Share role details, project context, or preferred time to connect (plain text only)..."></textarea>
+            <span class="field-hint">Plain text only — HTML tags, scripts, and shell commands are automatically rejected.</span>
           </div>
 
           <div class="form-footer">
@@ -239,7 +260,7 @@
     </div>
   </div>
 
-  <script src="./config.js"></script>
+  <script src="./config.js?v=3"></script>
   <script src="./app.js" defer></script>
 </body>
 </html>
