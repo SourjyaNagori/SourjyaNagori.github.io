@@ -10,6 +10,8 @@ CREATE TABLE IF NOT EXISTS site_profile (
     linkedin_url        VARCHAR(255) DEFAULT '',
     resume_url          VARCHAR(255) DEFAULT '',
     avatar_url          TEXT DEFAULT '',
+    bg_image_url        TEXT DEFAULT 'https://images.stockcake.com/public/3/e/6/3e620922-bc4d-4e6a-8c59-1c97fee798f2/dark-theme-coding-stockcake.jpg',
+    bg_opacity          INTEGER DEFAULT 45,
     boot_lines          TEXT NOT NULL,
     default_theme       VARCHAR(16) DEFAULT 'dark',
     updated_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP

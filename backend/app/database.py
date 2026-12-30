@@ -4,6 +4,11 @@ from typing import Any, Iterator
 
 from app.config import get_settings
 
+DEFAULT_BG_IMAGE_URL = (
+    "https://images.stockcake.com/public/3/e/6/"
+    "3e620922-bc4d-4e6a-8c59-1c97fee798f2/dark-theme-coding-stockcake.jpg"
+)
+DEFAULT_BG_OPACITY = 45
 
 DEFAULT_PROJECTS = [
     (
@@ -192,7 +197,6 @@ def get_db(
 
 
 def _ensure_column(db: DBConnection, table: str, column: str, col_def: str) -> None:
-    """Safely adds newly introduced columns to existing SQLite or PostgreSQL databases."""
     if db.is_postgres:
         db.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {column} {col_def}")
     else:
@@ -209,7 +213,7 @@ def init_db(
     with get_db(database_url=database_url, sqlite_path=sqlite_path) as db:
         id_col = "SERIAL PRIMARY KEY" if db.is_postgres else "INTEGER PRIMARY KEY AUTOINCREMENT"
         statements = [
-            """
+            f"""
             CREATE TABLE IF NOT EXISTS site_profile (
                 id                  INTEGER PRIMARY KEY,
                 full_name           VARCHAR(120) NOT NULL,
@@ -222,6 +226,8 @@ def init_db(
                 linkedin_url        VARCHAR(255) DEFAULT '',
                 resume_url          VARCHAR(255) DEFAULT '',
                 avatar_url          TEXT DEFAULT '',
+                bg_image_url        TEXT DEFAULT '{DEFAULT_BG_IMAGE_URL}',
+                bg_opacity          INTEGER DEFAULT {DEFAULT_BG_OPACITY},
                 boot_lines          TEXT NOT NULL,
                 default_theme       VARCHAR(16) DEFAULT 'dark',
                 updated_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -272,6 +278,8 @@ def init_db(
             db.execute(stmt)
 
         _ensure_column(db, "site_profile", "avatar_url", "TEXT DEFAULT ''")
+        _ensure_column(db, "site_profile", "bg_image_url", f"TEXT DEFAULT '{DEFAULT_BG_IMAGE_URL}'")
+        _ensure_column(db, "site_profile", "bg_opacity", f"INTEGER DEFAULT {DEFAULT_BG_OPACITY}")
         _ensure_column(db, "contact_messages", "phone", "VARCHAR(32) DEFAULT ''")
         _ensure_column(db, "projects", "show_live_url", "BOOLEAN DEFAULT TRUE")
 
@@ -280,7 +288,6 @@ def sync_default_catalog(
     database_url: str | None = None,
     sqlite_path: str | None = None,
 ) -> dict[str, int]:
-    """Inserts any missing default projects (by slug) and experience items (by title) without overwriting edits."""
     added_projects = 0
     added_entries = 0
     with get_db(database_url=database_url, sqlite_path=sqlite_path) as db:
@@ -323,7 +330,6 @@ def seed_initial_content(
     database_url: str | None = None,
     sqlite_path: str | None = None,
 ) -> None:
-    """Seeds default portfolio content once on a fresh database."""
     with get_db(database_url=database_url, sqlite_path=sqlite_path) as db:
         existing = db.fetchone("SELECT id FROM site_profile WHERE id = 1")
         if existing:
@@ -343,9 +349,9 @@ def seed_initial_content(
             INSERT INTO site_profile (
                 id, full_name, role_title, location, availability_badge,
                 bio, email, github_url, linkedin_url, resume_url, avatar_url,
-                boot_lines, default_theme
+                bg_image_url, bg_opacity, boot_lines, default_theme
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 1,
@@ -364,6 +370,8 @@ def seed_initial_content(
                 "",
                 "",
                 "",
+                DEFAULT_BG_IMAGE_URL,
+                DEFAULT_BG_OPACITY,
                 default_boot,
                 "dark",
             ),

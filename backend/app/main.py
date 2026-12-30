@@ -21,13 +21,20 @@ from app.auth import (
 )
 from app.config import get_settings
 from app.database import (
+    DEFAULT_BG_IMAGE_URL,
+    DEFAULT_BG_OPACITY,
     get_db,
     get_db_engine_name,
     init_db,
     seed_initial_content,
     sync_default_catalog,
 )
-from app.security import validate_avatar_url, validate_mobile_number, validate_safe_text
+from app.security import (
+    validate_avatar_url,
+    validate_bg_image_url,
+    validate_mobile_number,
+    validate_safe_text,
+)
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -42,7 +49,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(
     title="Sourjya Portfolio CMS & API",
     description="Backend API, Contact Inbox, and Admin Panel powering sourjyanagori.github.io",
-    version="1.2.0",
+    version="1.3.0",
     lifespan=lifespan,
 )
 
@@ -68,6 +75,8 @@ class ProfileUpdate(BaseModel):
     linkedin_url: str = Field("", max_length=255)
     resume_url: str = Field("", max_length=255)
     avatar_url: str = Field("", max_length=500000)
+    bg_image_url: str = Field(DEFAULT_BG_IMAGE_URL, max_length=1000000)
+    bg_opacity: int = Field(DEFAULT_BG_OPACITY, ge=0, le=100)
     boot_lines: str = Field(..., min_length=1, max_length=1500)
     default_theme: Literal["dark", "light"] = "dark"
 
@@ -101,7 +110,7 @@ class ContactSubmission(BaseModel):
     phone: str = Field(..., min_length=7, max_length=24)
     subject: str = Field("", max_length=180)
     message: str = Field(..., min_length=5, max_length=2000)
-    website: str = ""  # Hidden honeypot field
+    website: str = ""
 
 
 def _slugify(value: str) -> str:
@@ -111,6 +120,19 @@ def _slugify(value: str) -> str:
 
 def _bool_default_true(val: Any) -> bool:
     return True if val is None else bool(val)
+
+
+def _normalize_profile(profile: dict[str, Any] | None) -> dict[str, Any]:
+    p = dict(profile or {})
+    if p.get("bg_image_url") is None:
+        p["bg_image_url"] = DEFAULT_BG_IMAGE_URL
+    raw_opacity = p.get("bg_opacity")
+    try:
+        opacity_val = int(raw_opacity) if raw_opacity is not None else DEFAULT_BG_OPACITY
+    except (TypeError, ValueError):
+        opacity_val = DEFAULT_BG_OPACITY
+    p["bg_opacity"] = max(0, min(100, opacity_val))
+    return p
 
 
 def _notify_telegram_contact(name: str, email: str, phone: str, subject: str, message: str) -> None:
@@ -137,7 +159,7 @@ def _notify_telegram_contact(name: str, email: str, phone: str, subject: str, me
 
 def _build_public_payload() -> dict[str, Any]:
     with get_db() as db:
-        profile = db.fetchone("SELECT * FROM site_profile WHERE id = 1")
+        profile = _normalize_profile(db.fetchone("SELECT * FROM site_profile WHERE id = 1"))
         projects = db.fetchall(
             """
             SELECT * FROM projects
@@ -154,7 +176,7 @@ def _build_public_payload() -> dict[str, Any]:
 
     boot_list = [
         line.strip()
-        for line in str((profile or {}).get("boot_lines") or "").splitlines()
+        for line in str(profile.get("boot_lines") or "").splitlines()
         if line.strip()
     ]
     formatted_projects = []
@@ -165,7 +187,6 @@ def _build_public_payload() -> dict[str, Any]:
                 **p,
                 "is_featured": bool(p["is_featured"]),
                 "show_live_url": show_url,
-                # Only expose live_url publicly when URL display is activated
                 "live_url": p.get("live_url", "") if show_url else "",
                 "tech_list": [t.strip() for t in str(p["tech_stack"]).split(",") if t.strip()],
             }
@@ -176,7 +197,7 @@ def _build_public_payload() -> dict[str, Any]:
 
     return {
         "profile": {
-            **(profile or {}),
+            **profile,
             "boot_lines_list": boot_list,
         },
         "projects": formatted_projects,
@@ -184,8 +205,6 @@ def _build_public_payload() -> dict[str, Any]:
         "experience": experience,
     }
 
-
-# ---------- PUBLIC ENDPOINTS ----------
 
 @app.get("/")
 def root_redirect():
@@ -237,8 +256,6 @@ def submit_contact_message(payload: ContactSubmission):
         "message": "Message received. I will get back to you soon.",
     }
 
-
-# ---------- ADMIN HTML PAGES ----------
 
 @app.get("/admin/login", response_class=HTMLResponse)
 def admin_login_page(request: Request, error: str = ""):
@@ -298,16 +315,15 @@ def admin_dashboard_page(
         context={
             "admin_user": admin_user,
             "db_engine": get_db_engine_name(),
+            "default_bg_url": DEFAULT_BG_IMAGE_URL,
         },
     )
 
 
-# ---------- PROTECTED ADMIN API ----------
-
 @app.get("/api/admin/overview")
 def admin_overview(_: str = Depends(require_admin_api)):
     with get_db() as db:
-        profile = db.fetchone("SELECT * FROM site_profile WHERE id = 1")
+        profile = _normalize_profile(db.fetchone("SELECT * FROM site_profile WHERE id = 1"))
         projects = db.fetchall("SELECT * FROM projects ORDER BY display_order ASC, id ASC")
         entries = db.fetchall("SELECT * FROM skills_experience ORDER BY entry_type ASC, display_order ASC, id ASC")
         messages = db.fetchall("SELECT * FROM contact_messages ORDER BY created_at DESC, id DESC LIMIT 100")
@@ -335,6 +351,7 @@ def admin_sync_defaults(_: str = Depends(require_admin_api)):
 @app.put("/api/admin/profile")
 def admin_update_profile(payload: ProfileUpdate, _: str = Depends(require_admin_api)):
     clean_avatar = validate_avatar_url(payload.avatar_url)
+    clean_bg = validate_bg_image_url(payload.bg_image_url)
     with get_db() as db:
         db.execute(
             """
@@ -349,6 +366,8 @@ def admin_update_profile(payload: ProfileUpdate, _: str = Depends(require_admin_
                 linkedin_url = ?,
                 resume_url = ?,
                 avatar_url = ?,
+                bg_image_url = ?,
+                bg_opacity = ?,
                 boot_lines = ?,
                 default_theme = ?,
                 updated_at = CURRENT_TIMESTAMP
@@ -365,6 +384,8 @@ def admin_update_profile(payload: ProfileUpdate, _: str = Depends(require_admin_
                 payload.linkedin_url.strip(),
                 payload.resume_url.strip(),
                 clean_avatar,
+                clean_bg,
+                payload.bg_opacity,
                 payload.boot_lines.strip(),
                 payload.default_theme,
             ),
@@ -442,7 +463,6 @@ def admin_update_project(
 
 @app.patch("/api/admin/projects/{project_id}/toggle-url")
 def admin_toggle_project_url(project_id: int, _: str = Depends(require_admin_api)):
-    """One-click activate/deactivate for a project's live URL without deleting the saved link."""
     with get_db() as db:
         existing = db.fetchone("SELECT id, show_live_url FROM projects WHERE id = ?", (project_id,))
         if not existing:

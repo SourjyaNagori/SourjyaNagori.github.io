@@ -37,7 +37,7 @@
 
     <!-- Tabs -->
     <div class="flex flex-wrap gap-2 border-b border-slate-800 pb-2">
-      <button data-tab="profile" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-slate-950">Profile &amp; Photo</button>
+      <button data-tab="profile" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-slate-950">Profile &amp; Appearance</button>
       <button data-tab="projects" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-slate-300 hover:bg-slate-800">Projects</button>
       <button data-tab="entries" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-slate-300 hover:bg-slate-800">Skills &amp; Experience</button>
       <button data-tab="messages" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-slate-300 hover:bg-slate-800">
@@ -45,9 +45,10 @@
       </button>
     </div>
 
-    <!-- TAB 1: PROFILE & PHOTO -->
+    <!-- TAB 1: PROFILE & APPEARANCE -->
     <section id="tab-profile" class="bg-slate-900 border border-slate-800 rounded-2xl p-6">
       <form id="profileForm" class="space-y-5">
+        <!-- Profile Portrait -->
         <div class="flex flex-wrap items-center gap-5 p-4 rounded-xl bg-slate-950 border border-slate-800">
           <div class="w-24 h-24 rounded-2xl overflow-hidden border-2 border-emerald-500/70 bg-slate-900 flex items-center justify-center shrink-0">
             <img id="avatarPreview" alt="Profile Preview" class="w-full h-full object-cover object-top hidden" />
@@ -56,7 +57,7 @@
           <div class="space-y-2 flex-1 min-w-[220px]">
             <div>
               <h2 class="text-sm font-semibold text-white">Profile Picture</h2>
-              <p class="text-xs text-slate-400">Auto-cropped (top-centered for portraits) at 440x440px (~30 KB) and stored in PostgreSQL/SQLite for crisp Retina display.</p>
+              <p class="text-xs text-slate-400">Auto-cropped (top-centered for portraits) at 440x440px (~30 KB) and stored in PostgreSQL/SQLite.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <label class="cursor-pointer px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-semibold text-xs">
@@ -69,6 +70,61 @@
               <span id="avatarSizeInfo" class="text-[11px] font-mono text-slate-400"></span>
             </div>
             <input type="hidden" id="p_avatar_url" value="" />
+          </div>
+        </div>
+
+        <!-- Background Image & Opacity Controls -->
+        <div class="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-semibold text-white">Website Background Image &amp; Opacity</h2>
+              <p class="text-xs text-slate-400">Paste any image URL or upload your own photo (auto-compressed for fast loading) and tune its visibility.</p>
+            </div>
+            <span id="bgSizeInfo" class="text-[11px] font-mono text-emerald-400"></span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+            <!-- Live Blurred Background Preview -->
+            <div class="relative h-28 rounded-xl overflow-hidden border border-slate-700 bg-[#080c12] flex items-center justify-center">
+              <div id="bgPreviewLayer" class="absolute inset-0 bg-cover bg-center transition-opacity" style="filter: blur(4px) brightness(0.65); transform: scale(1.06);"></div>
+              <div class="relative z-10 text-center px-3">
+                <p class="text-xs font-mono text-emerald-400">Live Preview</p>
+                <p class="text-[11px] text-slate-300">Opacity: <span id="bgPreviewPct">45%</span></p>
+              </div>
+            </div>
+
+            <div class="md:col-span-2 space-y-3">
+              <div>
+                <label class="block text-xs text-slate-400 mb-1">Background Image URL (or uploaded data URI)</label>
+                <input id="p_bg_image_url" placeholder="https://images.stockcake.com/..." class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-xs font-mono text-slate-200" />
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <label class="cursor-pointer px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-slate-950 font-semibold text-xs">
+                  Upload Background
+                  <input id="p_bg_file" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" />
+                </label>
+                <button type="button" id="btnResetBg" class="px-3 py-1.5 rounded-lg border border-slate-700 text-slate-300 hover:bg-slate-800 text-xs">
+                  Reset Default Coding Image
+                </button>
+                <button type="button" id="btnClearBg" class="px-3 py-1.5 rounded-lg border border-rose-900 text-rose-300 hover:bg-rose-950 text-xs">
+                  No Background Image
+                </button>
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between text-xs mb-1">
+                  <label for="p_bg_opacity" class="text-slate-400">Background Opacity (Dark Mode)</label>
+                  <span id="bgOpacityVal" class="font-mono font-semibold text-emerald-400">45%</span>
+                </div>
+                <input id="p_bg_opacity" type="range" min="0" max="100" step="1" value="45" class="w-full accent-emerald-500 cursor-pointer" />
+                <div class="flex justify-between text-[10px] font-mono text-slate-500">
+                  <span>0% (Hidden)</span>
+                  <span>45% (Sober Default)</span>
+                  <span>100% (Full)</span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -123,7 +179,7 @@
         </div>
         <div class="flex justify-end">
           <button type="submit" class="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-semibold text-sm">
-            Save Profile &amp; Photo
+            Save Profile &amp; Appearance
           </button>
         </div>
       </form>
@@ -139,7 +195,7 @@
         <input type="hidden" id="pr_id" value="" />
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
           <input id="pr_title" required placeholder="Project Title" class="rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
-          <input id="pr_tech_stack" required placeholder="Tech Stack (comma separated)" class="rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
+          <input id="pr_tech_stack" required placeholder="Tech Stack (e.g. Python, FastAPI, Docker)" class="rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
           <input id="pr_order" type="number" min="1" value="1" placeholder="Order" class="rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
         </div>
         <div>
@@ -202,6 +258,7 @@
   </main>
 
   <script>
+    const DEFAULT_BG_URL = "{{ default_bg_url }}";
     let state = { profile: null, projects: [], entries: [], messages: [] };
 
     function esc(v) {
@@ -234,7 +291,65 @@
       }
     }
 
-    // Portrait-friendly crop (bias slightly upward so faces stay centered) at 440x440 JPEG
+    function updateBgPreview() {
+      const url = document.getElementById("p_bg_image_url").value.trim();
+      const pct = parseInt(document.getElementById("p_bg_opacity").value, 10) || 0;
+      const layer = document.getElementById("bgPreviewLayer");
+      document.getElementById("bgOpacityVal").textContent = `${pct}%`;
+      document.getElementById("bgPreviewPct").textContent = url ? `${pct}%` : "No image";
+      if (url) {
+        layer.style.backgroundImage = `url("${url.replace(/"/g, "")}")`;
+        layer.style.opacity = String(pct / 100);
+      } else {
+        layer.style.backgroundImage = "none";
+        layer.style.opacity = "0";
+      }
+    }
+
+    document.getElementById("p_bg_image_url").addEventListener("input", updateBgPreview);
+    document.getElementById("p_bg_opacity").addEventListener("input", updateBgPreview);
+
+    document.getElementById("btnResetBg").addEventListener("click", () => {
+      document.getElementById("p_bg_image_url").value = DEFAULT_BG_URL;
+      document.getElementById("p_bg_opacity").value = 45;
+      document.getElementById("bgSizeInfo").textContent = "Default image restored — click Save";
+      updateBgPreview();
+    });
+
+    document.getElementById("btnClearBg").addEventListener("click", () => {
+      document.getElementById("p_bg_image_url").value = "";
+      document.getElementById("p_bg_file").value = "";
+      document.getElementById("bgSizeInfo").textContent = "Background removed — click Save";
+      updateBgPreview();
+    });
+
+    // Compress uploaded background photo to max 1280px wide JPEG (~45-90 KB)
+    document.getElementById("p_bg_file").addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 1280;
+          const scale = img.width > maxW ? maxW / img.width : 1;
+          const w = Math.round(img.width * scale);
+          const h = Math.round(img.height * scale);
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.76);
+          document.getElementById("p_bg_image_url").value = dataUrl;
+          const kb = Math.round((dataUrl.length * 3) / 4 / 1024);
+          document.getElementById("bgSizeInfo").textContent = `Compressed (~${kb} KB) — click Save Profile & Appearance`;
+          updateBgPreview();
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
     document.getElementById("p_avatar_file").addEventListener("change", (e) => {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
@@ -254,7 +369,7 @@
           const dataUrl = canvas.toDataURL("image/jpeg", 0.86);
           setAvatarPreview(dataUrl);
           const kb = Math.round((dataUrl.length * 3) / 4 / 1024);
-          document.getElementById("avatarSizeInfo").textContent = `Ready (~${kb} KB) — click Save Profile & Photo`;
+          document.getElementById("avatarSizeInfo").textContent = `Ready (~${kb} KB) — click Save`;
         };
         img.src = reader.result;
       };
@@ -264,7 +379,7 @@
     document.getElementById("btnRemoveAvatar").addEventListener("click", () => {
       setAvatarPreview("");
       document.getElementById("p_avatar_file").value = "";
-      document.getElementById("avatarSizeInfo").textContent = "Photo cleared — click Save Profile & Photo";
+      document.getElementById("avatarSizeInfo").textContent = "Photo cleared — click Save";
     });
 
     document.getElementById("btnSyncDefaults").addEventListener("click", async () => {
@@ -298,7 +413,10 @@
       document.getElementById("p_bio").value = p.bio || "";
       document.getElementById("p_boot_lines").value = p.boot_lines || "";
       document.getElementById("p_default_theme").value = p.default_theme || "dark";
+      document.getElementById("p_bg_image_url").value = p.bg_image_url ?? DEFAULT_BG_URL;
+      document.getElementById("p_bg_opacity").value = p.bg_opacity ?? 45;
       setAvatarPreview(p.avatar_url || "");
+      updateBgPreview();
     }
 
     function renderProjects() {
@@ -406,6 +524,8 @@
         linkedin_url: document.getElementById("p_linkedin_url").value,
         resume_url: document.getElementById("p_resume_url").value,
         avatar_url: document.getElementById("p_avatar_url").value,
+        bg_image_url: document.getElementById("p_bg_image_url").value,
+        bg_opacity: parseInt(document.getElementById("p_bg_opacity").value, 10) || 0,
         bio: document.getElementById("p_bio").value,
         boot_lines: document.getElementById("p_boot_lines").value,
         default_theme: document.getElementById("p_default_theme").value,
@@ -417,8 +537,9 @@
         const err = await resp.json().catch(() => ({}));
         return toast(err.detail || "Could not save profile.", true);
       }
-      document.getElementById("avatarSizeInfo").textContent = "Saved to database.";
-      toast("Profile & photo updated.");
+      document.getElementById("avatarSizeInfo").textContent = "Saved.";
+      document.getElementById("bgSizeInfo").textContent = "Saved to database.";
+      toast("Profile & appearance updated.");
       loadAll();
     });
 

@@ -3,6 +3,7 @@
 
   const API_BASE = ((window.PORTFOLIO_CONFIG && window.PORTFOLIO_CONFIG.API_BASE_URL) || "").replace(/\/$/, "");
   const DEFAULT_RESUME_URL = "./assets/Sourjya_Nagori_Resume.pdf";
+  const DEFAULT_BG_URL = "https://images.stockcake.com/public/3/e/6/3e620922-bc4d-4e6a-8c59-1c97fee798f2/dark-theme-coding-stockcake.jpg";
   const CLIENT_UNSAFE_RE = /(<|>|#!\/|\$\([^)]+\)|`[^`]+`|&&|\|\||;\s*(rm|sh|bash|wget|curl|chmod)\b|\/bin\/(ba)?sh|powershell|cmd\.exe|javascript:|eval\s*\(|exec\s*\(|union\s+select|drop\s+table)/i;
 
   let currentResumeUrl = DEFAULT_RESUME_URL;
@@ -21,6 +22,107 @@
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
+  }
+
+  /* ---------- COLORED SKILL ICONS REGISTRY ---------- */
+  const BRAND_ICONS = [
+    { match: /\bpython\b/i, slug: "python", hex: "3776AB" },
+    { match: /\bfastapi\b/i, slug: "fastapi", hex: "009688" },
+    { match: /\bpostgres/i, slug: "postgresql", hex: "4169E1" },
+    { match: /\bsqlite\b/i, slug: "sqlite", hex: "38BDF8" },
+    { match: /\bdocker\b/i, slug: "docker", hex: "2496ED" },
+    { match: /github\s*actions/i, slug: "githubactions", hex: "2088FF" },
+    { match: /\bgithub\b/i, slug: "github", hex: "E2E8F0" },
+    { match: /\bphp\b/i, slug: "php", hex: "777BB4" },
+    { match: /\bmysql\b/i, slug: "mysql", hex: "4479A1" },
+    { match: /\brazorpay\b/i, slug: "razorpay", hex: "3395FF" },
+    { match: /\blinux\b/i, slug: "linux", hex: "FCC624" },
+    { match: /\bubuntu\b/i, slug: "ubuntu", hex: "E95420" },
+    { match: /\bjavascript\b|\bjs\b/i, slug: "javascript", hex: "F7DF1E" },
+    { match: /\btypescript\b|\bts\b/i, slug: "typescript", hex: "3178C6" },
+    { match: /\bcloudflare\b/i, slug: "cloudflare", hex: "F38020" },
+    { match: /\bgunicorn\b/i, slug: "gunicorn", hex: "499848" },
+    { match: /\bapache\b/i, slug: "apache", hex: "D22128" },
+    { match: /\bnginx\b/i, slug: "nginx", hex: "009639" },
+    { match: /\blaravel\b/i, slug: "laravel", hex: "FF2D20" },
+    { match: /\breact\b/i, slug: "react", hex: "61DAFB" },
+    { match: /\bnode/i, slug: "nodedotjs", hex: "5FA04E" },
+    { match: /\bredis\b/i, slug: "redis", hex: "FF4438" },
+    { match: /\bmongodb\b/i, slug: "mongodb", hex: "47A248" },
+    { match: /\bflask\b/i, slug: "flask", hex: "38BDF8" },
+    { match: /\bdjango\b/i, slug: "django", hex: "44B78B" },
+    { match: /\btailwind/i, slug: "tailwindcss", hex: "06B6D4" },
+    { match: /\bhtml/i, slug: "html5", hex: "E34F26" },
+    { match: /\bcss/i, slug: "css3", hex: "1572B6" },
+    { match: /\bgit\b/i, slug: "git", hex: "F05032" },
+    { match: /\btelegram\b/i, slug: "telegram", hex: "26A5E4" },
+    { match: /\baws\b/i, slug: "amazonwebservices", hex: "FF9900" },
+    { match: /\bduckdb\b/i, slug: "duckdb", hex: "FFF000" },
+    { match: /\bpytest\b/i, slug: "pytest", hex: "0A9EDC" },
+  ];
+
+  const INLINE_SVG_ICONS = [
+    {
+      match: /websocket/i,
+      hex: "38BDF8",
+      svg: '<svg class="tag-icon" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/></svg>',
+    },
+    {
+      match: /webhook/i,
+      hex: "A855F7",
+      svg: '<svg class="tag-icon" viewBox="0 0 24 24" fill="none" stroke="#A855F7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
+    },
+    {
+      match: /rest\s*api|\bapi\b/i,
+      hex: "10B981",
+      svg: '<svg class="tag-icon" viewBox="0 0 24 24" fill="none" stroke="#10B981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>',
+    },
+    {
+      match: /pdf|tcpdf|fpdf/i,
+      hex: "F43F5E",
+      svg: '<svg class="tag-icon" viewBox="0 0 24 24" fill="none" stroke="#F43F5E" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="14" y2="17"/></svg>',
+    },
+    {
+      match: /payment|gateway|sms/i,
+      hex: "22C55E",
+      svg: '<svg class="tag-icon" viewBox="0 0 24 24" fill="none" stroke="#22C55E" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>',
+    },
+    {
+      match: /chart|analytics/i,
+      hex: "F59E0B",
+      svg: '<svg class="tag-icon" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>',
+    },
+  ];
+
+  function renderTechTag(rawName) {
+    const label = rawName.trim();
+    const inlineMatch = INLINE_SVG_ICONS.find((item) => item.match.test(label));
+    if (inlineMatch) {
+      return `<span class="tag" style="--tag-accent:#${inlineMatch.hex}">${inlineMatch.svg}<span>${esc(label)}</span></span>`;
+    }
+    const brandMatch = BRAND_ICONS.find((item) => item.match.test(label));
+    if (brandMatch) {
+      const iconUrl = `https://cdn.simpleicons.org/${brandMatch.slug}/${brandMatch.hex}`;
+      return `<span class="tag" style="--tag-accent:#${brandMatch.hex}"><img class="tag-icon" src="${iconUrl}" alt="" width="14" height="14" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-block';" /><span class="tag-dot" style="display:none;background:#${brandMatch.hex}"></span><span>${esc(label)}</span></span>`;
+    }
+    return `<span class="tag"><span class="tag-dot" style="background:var(--accent)"></span><span>${esc(label)}</span></span>`;
+  }
+
+  /* ---------- DYNAMIC BACKGROUND IMAGE & OPACITY ---------- */
+  function applyBackgroundAppearance(bgImageUrl, bgOpacity) {
+    const bgEl = document.querySelector(".bg-photo");
+    if (!bgEl) return;
+
+    const url = bgImageUrl === undefined || bgImageUrl === null ? DEFAULT_BG_URL : String(bgImageUrl).trim();
+    const pct = Number.isFinite(Number(bgOpacity)) ? Math.max(0, Math.min(100, Number(bgOpacity))) : 45;
+
+    if (url) {
+      bgEl.style.backgroundImage = `url("${url.replace(/"/g, "")}")`;
+      document.documentElement.style.setProperty("--bg-photo-opacity", String(pct / 100));
+    } else {
+      bgEl.style.backgroundImage = "none";
+      document.documentElement.style.setProperty("--bg-photo-opacity", "0");
+    }
   }
 
   /* ---------- SCROLL PROGRESS BAR ---------- */
@@ -268,6 +370,8 @@
       applyTheme(p.default_theme, false);
     }
 
+    applyBackgroundAppearance(p.bg_image_url, p.bg_opacity);
+
     const displayName = p.full_name || "Sourjya Nagori";
     document.title = `${displayName} — ${p.role_title}`;
     document.getElementById("heroAvailability").textContent = p.availability_badge || "";
@@ -300,13 +404,12 @@
     setOptLink("linkLinkedin", p.linkedin_url);
     if (p.github_url) document.getElementById("footerGithub").href = p.github_url;
 
-    // Projects (respect per-project show_live_url flag; Source Code intentionally hidden)
     const projectsGrid = document.getElementById("projectsGrid");
     const projects = data.projects || [];
     projectsGrid.innerHTML = projects.map((pr, idx) => {
       const tags = (pr.tech_list || String(pr.tech_stack || "").split(","))
         .map((t) => t.trim()).filter(Boolean)
-        .map((t) => `<span class="tag">${esc(t)}</span>`).join("");
+        .map((t) => renderTechTag(t)).join("");
 
       const urlActive = pr.show_live_url !== false && Boolean((pr.live_url || "").trim());
       const actionHtml = urlActive

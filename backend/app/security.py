@@ -2,7 +2,6 @@ import re
 
 from fastapi import HTTPException
 
-# Patterns that catch shell scripts, command substitution, XSS, PHP/Python code, and SQLi probes
 MALICIOUS_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("shell shebang or command chaining", re.compile(r"(#!/|;\s*(rm|sh|bash|wget|curl|chmod|chown|python|perl|nc)\b|\|\s*(sh|bash|zsh|powershell)\b|&&|\|\|)", re.I)),
     ("command substitution or backticks", re.compile(r"(\$\([^\)]+\)|`[^`]+`)")),
@@ -13,11 +12,10 @@ MALICIOUS_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
 ]
 
 PHONE_ALLOWED_RE = re.compile(r"^[0-9+\-\s()]{7,24}$")
-AVATAR_DATA_URI_RE = re.compile(r"^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$")
+IMAGE_DATA_URI_RE = re.compile(r"^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$")
 
 
 def validate_safe_text(value: str, field_name: str, allow_newlines: bool = False) -> str:
-    """Rejects control bytes, raw HTML tags, shell scripts, and code payloads."""
     cleaned = value.strip()
     if "\x00" in cleaned:
         raise HTTPException(status_code=422, detail=f"Invalid characters detected in {field_name}.")
@@ -61,20 +59,30 @@ def validate_mobile_number(phone: str) -> str:
     return cleaned
 
 
-def validate_avatar_url(avatar_url: str) -> str:
-    cleaned = avatar_url.strip()
+def _validate_image_source(url: str, max_len: int, label: str) -> str:
+    cleaned = url.strip()
     if not cleaned:
         return ""
-    if len(cleaned) > 450_000:
+    if len(cleaned) > max_len:
         raise HTTPException(
             status_code=422,
-            detail="Profile image is too large after compression. Please choose a smaller photo.",
+            detail=f"{label} is too large after compression. Please use a smaller file or image URL.",
         )
     if cleaned.startswith(("https://", "http://", "./assets/", "/assets/")):
+        if any(ch in cleaned for ch in ('"', "'", "<", ">", "\n", "\r")):
+            raise HTTPException(status_code=422, detail=f"{label} URL contains invalid characters.")
         return cleaned
-    if AVATAR_DATA_URI_RE.match(cleaned):
+    if IMAGE_DATA_URI_RE.match(cleaned):
         return cleaned
     raise HTTPException(
         status_code=422,
-        detail="Avatar must be a valid uploaded image (JPG, PNG, WebP) or image URL.",
+        detail=f"{label} must be a valid uploaded image (JPG, PNG, WebP) or https:// image URL.",
     )
+
+
+def validate_avatar_url(avatar_url: str) -> str:
+    return _validate_image_source(avatar_url, max_len=450_000, label="Profile photo")
+
+
+def validate_bg_image_url(bg_image_url: str) -> str:
+    return _validate_image_source(bg_image_url, max_len=950_000, label="Background image")

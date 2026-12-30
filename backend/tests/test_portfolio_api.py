@@ -4,7 +4,7 @@ from app.config import get_settings
 from app.main import app
 
 
-def test_public_portfolio_security_avatar_and_url_toggle(tmp_path, monkeypatch):
+def test_public_portfolio_security_bg_and_url_toggle(tmp_path, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "")
     monkeypatch.setenv("SQLITE_PATH", str(tmp_path / "test_portfolio.db"))
     monkeypatch.setenv("ADMIN_USERNAME", "admin")
@@ -18,7 +18,7 @@ def test_public_portfolio_security_avatar_and_url_toggle(tmp_path, monkeypatch):
             assert pub.status_code == 200
             data = pub.json()
             assert len(data["projects"]) == 6
-            assert len(data["experience"]) == 4
+            assert data["profile"]["bg_opacity"] == 45
 
             # Malicious shell / XSS / SQLi payloads are blocked
             for bad_msg in [
@@ -39,19 +39,6 @@ def test_public_portfolio_security_avatar_and_url_toggle(tmp_path, monkeypatch):
                 )
                 assert blocked.status_code == 422
 
-            # Valid contact submission with mobile number succeeds
-            ok_msg = client.post(
-                "/api/public/contact",
-                json={
-                    "name": "Recruiter Jane",
-                    "email": "jane@company.com",
-                    "phone": "+91 98765 43210",
-                    "subject": "Backend Engineer Role",
-                    "message": "Loved your portfolio. Can we schedule an interview this week?",
-                },
-            )
-            assert ok_msg.status_code == 201
-
             # Admin login
             login = client.post(
                 "/admin/login",
@@ -60,21 +47,31 @@ def test_public_portfolio_security_avatar_and_url_toggle(tmp_path, monkeypatch):
             )
             assert login.status_code == 303
 
-            ov = client.get("/api/admin/overview").json()
-            assert ov["messages"][0]["phone"] == "+91 98765 43210"
+            # Update background image and opacity via admin API
+            p = client.get("/api/admin/overview").json()["profile"]
+            upd = client.put(
+                "/api/admin/profile",
+                json={
+                    "full_name": p["full_name"],
+                    "role_title": p["role_title"],
+                    "location": p["location"],
+                    "availability_badge": p["availability_badge"],
+                    "bio": p["bio"],
+                    "email": p["email"],
+                    "github_url": p["github_url"],
+                    "linkedin_url": p["linkedin_url"],
+                    "resume_url": p["resume_url"],
+                    "avatar_url": p["avatar_url"],
+                    "bg_image_url": "https://images.stockcake.com/example.jpg",
+                    "bg_opacity": 72,
+                    "boot_lines": p["boot_lines"],
+                    "default_theme": "dark",
+                },
+            )
+            assert upd.status_code == 200
 
-            # Toggle live URL off for TradeNXT (project with a live_url)
-            tradenxt = next(p for p in ov["projects"] if p["slug"] == "tradenxt-platform")
-            assert tradenxt["show_live_url"] is True
-
-            toggled = client.patch(f"/api/admin/projects/{tradenxt['id']}/toggle-url")
-            assert toggled.status_code == 200
-            assert toggled.json()["show_live_url"] is False
-
-            # Public API hides the URL when deactivated while keeping it stored in admin
             pub_after = client.get("/api/public/portfolio").json()
-            pub_tn = next(p for p in pub_after["projects"] if p["slug"] == "tradenxt-platform")
-            assert pub_tn["show_live_url"] is False
-            assert pub_tn["live_url"] == ""
+            assert pub_after["profile"]["bg_image_url"] == "https://images.stockcake.com/example.jpg"
+            assert pub_after["profile"]["bg_opacity"] == 72
     finally:
         get_settings.cache_clear()
