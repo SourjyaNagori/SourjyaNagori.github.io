@@ -1,10 +1,12 @@
+import base64
+from datetime import datetime, timezone
 from contextlib import asynccontextmanager
 import json
 from pathlib import Path
 import re
 from typing import Any, Literal
 
-from fastapi import Cookie, Depends, FastAPI, Form, HTTPException, Request, Response
+from fastapi import Cookie, Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
@@ -56,7 +58,7 @@ _is_prod = get_settings().app_env == "production"
 app = FastAPI(
     title="Sourjya Portfolio CMS & API",
     description="Backend API, Contact Inbox, and Admin Panel powering sourjyanagori.github.io",
-    version="1.5.0",
+    version="1.6.0",
     lifespan=lifespan,
     docs_url=None if _is_prod else "/docs",
     redoc_url=None if _is_prod else "/redoc",
@@ -77,7 +79,8 @@ templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 async def add_security_headers(request: Request, call_next):
     response = await call_next(request)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
-    response.headers.setdefault("X-Frame-Options", "DENY")
+    if request.url.path != "/api/public/resume":
+        response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     return response
 
@@ -192,6 +195,10 @@ def _normalize_profile(profile: dict[str, Any] | None) -> dict[str, Any]:
     except (TypeError, ValueError):
         opacity_val = DEFAULT_BG_OPACITY
     p["bg_opacity"] = max(0, min(100, opacity_val))
+    raw_pdf = str(p.pop("resume_pdf_b64", "") or "").strip()
+    p["has_uploaded_resume"] = bool(raw_pdf)
+    p["resume_filename"] = str(p.get("resume_filename") or "")
+    p["resume_updated_at"] = str(p.get("resume_updated_at") or "")
     return p
 
 
@@ -297,6 +304,41 @@ def root_redirect():
 @app.get("/health")
 def health_check():
     return {"status": "ok", "database_engine": get_db_engine_name()}
+
+
+
+
+@app.get("/api/public/resume")
+def get_public_resume(download: bool = False):
+    """Serves the admin-uploaded Resume PDF directly from PostgreSQL/SQLite."""
+    with get_db() as db:
+        row = db.fetchone(
+            "SELECT resume_pdf_b64, resume_filename FROM site_profile WHERE id = 1"
+        )
+    b64_data = str((row or {}).get("resume_pdf_b64") or "").strip()
+    if not b64_data:
+        raise HTTPException(status_code=404, detail="No resume PDF uploaded on server.")
+    try:
+        pdf_bytes = base64.b64decode(b64_data)
+    except Exception:
+        raise HTTPException(status_code=500, detail="Stored resume PDF is corrupted.")
+
+    filename = str((row or {}).get("resume_filename") or "Sourjya_Nagori_Resume.pdf")
+    safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", filename).strip("_") or "Sourjya_Nagori_Resume.pdf"
+    if not safe_name.lower().endswith(".pdf"):
+        safe_name += ".pdf"
+
+    disposition = "attachment" if download else "inline"
+    allowed_ancestors = " ".join(get_settings().cors_origins_list())
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'{disposition}; filename="{safe_name}"',
+            "Cache-Control": "no-store",
+            "Content-Security-Policy": f"frame-ancestors 'self' {allowed_ancestors}".strip(),
+        },
+    )
 
 
 @app.get("/api/public/portfolio")
@@ -462,6 +504,70 @@ def admin_overview(_: str = Depends(require_admin_api)):
 @app.post("/api/admin/seed-defaults")
 def admin_sync_defaults(_: str = Depends(require_admin_api)):
     return sync_default_catalog()
+
+
+
+
+@app.post("/api/admin/resume")
+async def admin_upload_resume(
+    file: UploadFile = File(...),
+    _: str = Depends(require_admin_api),
+):
+    """Validates and stores a Resume PDF (max 5 MB) in the database so it survives restarts."""
+    orig_name = (file.filename or "Sourjya_Nagori_Resume.pdf").strip()
+    if not orig_name.lower().endswith(".pdf") and file.content_type != "application/pdf":
+        raise HTTPException(status_code=422, detail="Only PDF files (.pdf) are allowed.")
+
+    raw = await file.read()
+    if not raw:
+        raise HTTPException(status_code=422, detail="Uploaded PDF file is empty.")
+    if len(raw) > 5 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Resume PDF must be 5 MB or smaller.")
+    if not raw.startswith(b"%PDF-"):
+        raise HTTPException(status_code=422, detail="Invalid file content: not a valid PDF document.")
+
+    safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", orig_name).strip("_") or "Sourjya_Nagori_Resume.pdf"
+    if not safe_name.lower().endswith(".pdf"):
+        safe_name += ".pdf"
+
+    b64_str = base64.b64encode(raw).decode("ascii")
+    ts = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
+
+    with get_db() as db:
+        db.execute(
+            """
+            UPDATE site_profile
+            SET resume_pdf_b64 = ?,
+                resume_filename = ?,
+                resume_updated_at = ?,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE id = 1
+            """,
+            (b64_str, safe_name, ts),
+        )
+
+    return {
+        "uploaded": True,
+        "filename": safe_name,
+        "size_kb": round(len(raw) / 1024, 1),
+        "resume_updated_at": ts,
+    }
+
+
+@app.delete("/api/admin/resume")
+def admin_delete_resume(_: str = Depends(require_admin_api)):
+    with get_db() as db:
+        db.execute(
+            """
+            UPDATE site_profile
+            SET resume_pdf_b64 = '',
+                resume_filename = '',
+                resume_updated_at = '',
+                updated_at = CURRENT_TIMESTAMP
+            WHERE id = 1
+            """
+        )
+    return {"deleted": True}
 
 
 @app.put("/api/admin/profile")

@@ -227,6 +227,9 @@ def init_db(
                 github_url          VARCHAR(255) NOT NULL,
                 linkedin_url        VARCHAR(255) DEFAULT '',
                 resume_url          VARCHAR(255) DEFAULT '',
+                resume_pdf_b64      TEXT DEFAULT '',
+                resume_filename     VARCHAR(255) DEFAULT '',
+                resume_updated_at   VARCHAR(64) DEFAULT '',
                 avatar_url          TEXT DEFAULT '',
                 bg_image_url        TEXT DEFAULT '{DEFAULT_BG_IMAGE_URL}',
                 bg_opacity          INTEGER DEFAULT {DEFAULT_BG_OPACITY},
@@ -292,6 +295,9 @@ def init_db(
             db.execute(stmt)
 
         _ensure_column(db, "site_profile", "avatar_url", "TEXT DEFAULT ''")
+        _ensure_column(db, "site_profile", "resume_pdf_b64", "TEXT DEFAULT ''")
+        _ensure_column(db, "site_profile", "resume_filename", "VARCHAR(255) DEFAULT ''")
+        _ensure_column(db, "site_profile", "resume_updated_at", "VARCHAR(64) DEFAULT ''")
         _ensure_column(db, "site_profile", "mobile_number", "VARCHAR(32) DEFAULT ''")
         _ensure_column(db, "site_profile", "whatsapp_number", "VARCHAR(32) DEFAULT ''")
         _ensure_column(db, "site_profile", "bg_image_url", f"TEXT DEFAULT '{DEFAULT_BG_IMAGE_URL}'")

@@ -512,11 +512,19 @@
   const resumeModal = document.getElementById("resumeModal");
   const resumeFrame = document.getElementById("resumeFrame");
 
-  function syncResumeLinks(url) {
-    currentResumeUrl = (url && url.trim()) ? url.trim() : DEFAULT_RESUME_URL;
+  function syncResumeLinks(url, hasUploaded = false, updatedAt = "") {
+    let downloadUrl = "";
+    if (hasUploaded && API_BASE) {
+      const ver = encodeURIComponent(updatedAt || "1");
+      currentResumeUrl = `${API_BASE}/api/public/resume?v=${ver}`;
+      downloadUrl = `${API_BASE}/api/public/resume?download=1&v=${ver}`;
+    } else {
+      currentResumeUrl = (url && url.trim()) ? url.trim() : DEFAULT_RESUME_URL;
+      downloadUrl = currentResumeUrl;
+    }
     ["btnDownloadResume", "linkContactDownload", "modalDownload"].forEach((id) => {
       const el = document.getElementById(id);
-      if (el) el.href = currentResumeUrl;
+      if (el) el.href = downloadUrl;
     });
     const openTab = document.getElementById("modalOpenTab");
     if (openTab) openTab.href = currentResumeUrl;
@@ -672,7 +680,7 @@
     emailLink.textContent = p.email || "";
     emailLink.href = `mailto:${p.email || ""}`;
 
-    syncResumeLinks(p.resume_url);
+    syncResumeLinks(p.resume_url, Boolean(p.has_uploaded_resume), p.resume_updated_at || "");
 
     const setOptLink = (id, url) => {
       const el = document.getElementById(id);

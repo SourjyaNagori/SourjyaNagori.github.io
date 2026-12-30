@@ -137,3 +137,69 @@ def test_captcha_protected_contact_numbers(tmp_path, monkeypatch):
             assert body["whatsapp_link"] == "https://wa.me/919876500001"
     finally:
         get_settings.cache_clear()
+
+
+
+def test_admin_resume_pdf_upload_serve_and_delete(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", "")
+    monkeypatch.setenv("SQLITE_PATH", str(tmp_path / "test_resume.db"))
+    monkeypatch.setenv("ADMIN_USERNAME", "admin")
+    monkeypatch.setenv("ADMIN_PASSWORD", "test-pass-123")
+    monkeypatch.setenv("SECRET_KEY", "unit-test-resume-secret")
+    get_settings.cache_clear()
+
+    try:
+        with TestClient(app) as client:
+            client.post(
+                "/admin/login",
+                data={"username": "admin", "password": "test-pass-123"},
+                follow_redirects=False,
+            )
+
+            # Reject spoofed non-PDF file
+            bad = client.post(
+                "/api/admin/resume",
+                files={"file": ("evil.pdf", b"#!/bin/bash
+rm -rf /", "application/pdf")},
+            )
+            assert bad.status_code == 422
+
+            # Upload valid PDF
+            sample_pdf = b"%PDF-1.4
+1 0 obj
+<<>>
+endobj
+trailer
+<<>>
+%%EOF"
+            up = client.post(
+                "/api/admin/resume",
+                files={"file": ("Sourjya_Resume_2027.pdf", sample_pdf, "application/pdf")},
+            )
+            assert up.status_code == 200
+            assert up.json()["uploaded"] is True
+
+            # Public portfolio flags availability without leaking raw base64 PDF
+            pub_prof = client.get("/api/public/portfolio").json()["profile"]
+            assert pub_prof["has_uploaded_resume"] is True
+            assert "resume_pdf_b64" not in pub_prof
+
+            # Inline preview serves PDF without X-Frame-Options: DENY
+            view_resp = client.get("/api/public/resume")
+            assert view_resp.status_code == 200
+            assert view_resp.headers["content-type"] == "application/pdf"
+            assert "inline;" in view_resp.headers["content-disposition"]
+            assert view_resp.headers.get("x-frame-options") != "DENY"
+            assert view_resp.content == sample_pdf
+
+            # Forced download returns attachment header
+            dl_resp = client.get("/api/public/resume?download=1")
+            assert dl_resp.status_code == 200
+            assert "attachment;" in dl_resp.headers["content-disposition"]
+
+            # Deleting removes server PDF cleanly
+            rem = client.delete("/api/admin/resume")
+            assert rem.status_code == 200
+            assert client.get("/api/public/resume").status_code == 404
+    finally:
+        get_settings.cache_clear()
