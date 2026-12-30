@@ -48,6 +48,9 @@
           <span class="status-dot"></span>
           <span id="apiStatusText">CACHE</span>
         </span>
+        <button id="btnHeaderResume" class="resume-pill-btn" type="button" title="View or download resume">
+          Resume
+        </button>
         <button id="btnThemeToggle" class="theme-btn" type="button" aria-label="Switch color theme" title="Switch Light / Dark theme">
           <span id="themeIcon">☀</span>
           <span id="themeLabel">Light</span>
@@ -76,10 +79,11 @@
 
         <div class="hero-cta">
           <a href="#projects" class="btn btn-primary">Explore Projects</a>
-          <a href="#contact" class="btn btn-secondary">Contact Me</a>
+          <button id="btnViewResume" type="button" class="btn btn-secondary">View Resume</button>
+          <a id="btnDownloadResume" href="./assets/Sourjya_Nagori_Resume.pdf" download="Sourjya_Nagori_Resume.pdf" class="btn btn-secondary">Download PDF ↓</a>
+          <a href="#contact" class="btn btn-ghost">Contact Me</a>
           <a id="linkGithub" href="https://github.com/SourjyaNagori" target="_blank" rel="noopener" class="btn btn-ghost">GitHub ↗</a>
           <a id="linkLinkedin" href="#" target="_blank" rel="noopener" class="btn btn-ghost hidden">LinkedIn ↗</a>
-          <a id="linkResume" href="#" target="_blank" rel="noopener" class="btn btn-ghost hidden">Resume PDF ↗</a>
         </div>
       </div>
 
@@ -99,13 +103,14 @@
           <button type="button" class="chip" data-cmd="whoami">whoami</button>
           <button type="button" class="chip" data-cmd="projects">projects</button>
           <button type="button" class="chip" data-cmd="skills">skills</button>
+          <button type="button" class="chip" data-cmd="resume">resume</button>
           <button type="button" class="chip" data-cmd="theme">theme</button>
           <button type="button" class="chip" data-cmd="contact">contact</button>
         </div>
 
         <form id="cliForm" class="cli-input-row" autocomplete="off">
           <label for="cliInput" class="cli-prompt">$</label>
-          <input id="cliInput" type="text" placeholder="help, whoami, projects, clear..." spellcheck="false" />
+          <input id="cliInput" type="text" placeholder="help, whoami, projects, resume, clear..." spellcheck="false" />
         </form>
       </aside>
     </section>
@@ -157,6 +162,14 @@
               <a id="contactEmailLink" href="mailto:contact@sourjyanagori.dev" class="meta-value">contact@sourjyanagori.dev</a>
             </div>
             <div>
+              <span class="meta-label">Resume</span>
+              <div class="meta-inline">
+                <button id="btnContactResume" type="button" class="text-link accent-link">View in browser</button>
+                <span class="sep">·</span>
+                <a id="linkContactDownload" href="./assets/Sourjya_Nagori_Resume.pdf" download="Sourjya_Nagori_Resume.pdf" class="text-link accent-link">Download PDF ↓</a>
+              </div>
+            </div>
+            <div>
               <span class="meta-label">Endpoint</span>
               <code class="meta-code">POST /api/public/contact</code>
             </div>
@@ -164,7 +177,6 @@
         </div>
 
         <form id="contactForm" class="contact-form">
-          <!-- Hidden honeypot against spam bots -->
           <input type="text" name="website" tabindex="-1" autocomplete="off" class="hp-field" aria-hidden="true" />
 
           <div class="form-row">
@@ -206,6 +218,26 @@
       </div>
     </div>
   </footer>
+
+  <!-- LAZY-LOADED RESUME PREVIEW MODAL -->
+  <div id="resumeModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="resumeModalTitle">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div>
+          <h3 id="resumeModalTitle" class="modal-title">Resume Preview</h3>
+          <p class="modal-sub">View directly or save a local PDF copy.</p>
+        </div>
+        <div class="modal-actions">
+          <a id="modalOpenTab" href="./assets/Sourjya_Nagori_Resume.pdf" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">New Tab ↗</a>
+          <a id="modalDownload" href="./assets/Sourjya_Nagori_Resume.pdf" download="Sourjya_Nagori_Resume.pdf" class="btn btn-primary btn-sm">Download PDF ↓</a>
+          <button id="btnCloseResume" type="button" class="btn btn-secondary btn-sm">Close</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <iframe id="resumeFrame" class="resume-frame" title="Resume PDF Preview"></iframe>
+      </div>
+    </div>
+  </div>
 
   <script src="./config.js"></script>
   <script src="./app.js" defer></script>

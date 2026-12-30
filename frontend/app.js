@@ -2,6 +2,8 @@
   "use strict";
 
   const API_BASE = ((window.PORTFOLIO_CONFIG && window.PORTFOLIO_CONFIG.API_BASE_URL) || "").replace(/\/$/, "");
+  const DEFAULT_RESUME_URL = "./assets/Sourjya_Nagori_Resume.pdf";
+  let currentResumeUrl = DEFAULT_RESUME_URL;
   let portfolioData = null;
   let bootTimers = [];
   const cmdHistory = [];
@@ -32,6 +34,43 @@
   }
 
   document.getElementById("btnThemeToggle").addEventListener("click", toggleTheme);
+
+  /* ---------- RESUME VIEWER MODAL (LAZY LOADED) ---------- */
+  const resumeModal = document.getElementById("resumeModal");
+  const resumeFrame = document.getElementById("resumeFrame");
+
+  function syncResumeLinks(url) {
+    currentResumeUrl = (url && url.trim()) ? url.trim() : DEFAULT_RESUME_URL;
+    ["btnDownloadResume", "linkContactDownload", "modalDownload"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.href = currentResumeUrl;
+    });
+    const openTab = document.getElementById("modalOpenTab");
+    if (openTab) openTab.href = currentResumeUrl;
+  }
+
+  function openResumeModal() {
+    if (resumeFrame.getAttribute("data-loaded-url") !== currentResumeUrl) {
+      resumeFrame.src = currentResumeUrl;
+      resumeFrame.setAttribute("data-loaded-url", currentResumeUrl);
+    }
+    resumeModal.classList.remove("hidden");
+    document.body.style.overflow = "hidden";
+  }
+
+  function closeResumeModal() {
+    resumeModal.classList.add("hidden");
+    document.body.style.overflow = "";
+  }
+
+  ["btnHeaderResume", "btnViewResume", "btnContactResume"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener("click", openResumeModal);
+  });
+  document.getElementById("btnCloseResume").addEventListener("click", closeResumeModal);
+  resumeModal.addEventListener("click", (e) => {
+    if (e.target === resumeModal) closeResumeModal();
+  });
 
   /* ---------- BOOT INTRO ---------- */
   const bootScreen = document.getElementById("boot-screen");
@@ -78,6 +117,10 @@
 
   document.getElementById("btnSkipBoot").addEventListener("click", finishBoot);
   document.addEventListener("keydown", (e) => {
+    if (!resumeModal.classList.contains("hidden") && e.key === "Escape") {
+      closeResumeModal();
+      return;
+    }
     if (!bootScreen.classList.contains("done") && (e.key === "Escape" || e.key === "Enter")) {
       finishBoot();
     }
@@ -110,8 +153,11 @@
     emailLink.textContent = p.email || "";
     emailLink.href = `mailto:${p.email || ""}`;
 
+    syncResumeLinks(p.resume_url);
+
     const setOptLink = (id, url) => {
       const el = document.getElementById(id);
+      if (!el) return;
       if (url && url.trim()) {
         el.href = url.trim();
         el.classList.remove("hidden");
@@ -121,10 +167,8 @@
     };
     setOptLink("linkGithub", p.github_url);
     setOptLink("linkLinkedin", p.linkedin_url);
-    setOptLink("linkResume", p.resume_url);
     if (p.github_url) document.getElementById("footerGithub").href = p.github_url;
 
-    // Projects
     const projectsGrid = document.getElementById("projectsGrid");
     const projects = data.projects || [];
     projectsGrid.innerHTML = projects.map((pr) => {
@@ -150,7 +194,6 @@
       `;
     }).join("");
 
-    // Skills
     const skillsList = document.getElementById("skillsList");
     skillsList.innerHTML = (data.skills || []).map((s) => `
       <div class="skill-card">
@@ -160,7 +203,6 @@
       </div>
     `).join("");
 
-    // Experience
     const expList = document.getElementById("experienceList");
     expList.innerHTML = (data.experience || []).map((e) => `
       <div class="timeline-item">
@@ -176,11 +218,10 @@
 
   /* ---------- STALE-WHILE-REVALIDATE DATA LOADER ---------- */
   async function loadPortfolioData() {
-    let fallback = null;
     try {
       const res = await fetch("./portfolio-fallback.json");
       if (res.ok) {
-        fallback = await res.json();
+        const fallback = await res.json();
         renderPortfolio(fallback);
         runBootIntro(fallback.profile && fallback.profile.boot_lines_list);
       }
@@ -229,7 +270,7 @@
 
     const p = (portfolioData && portfolioData.profile) || {};
     if (cmd === "help") {
-      appendCli("Commands: whoami | projects | skills | experience | contact | theme | reboot | clear");
+      appendCli("Commands: whoami | projects | skills | experience | resume | contact | theme | reboot | clear");
     } else if (cmd === "whoami") {
       appendCli(`${p.full_name || "Sourjya Nagori"} — ${p.role_title || "Backend Developer"}\nLocation: ${p.location || "India"}\nStatus: ${p.availability_badge || "Open to roles"}`);
     } else if (cmd === "projects") {
@@ -249,6 +290,9 @@
         .join("\n");
       appendCli(list || "No experience entries loaded.");
       document.getElementById("experience").scrollIntoView({ behavior: "smooth" });
+    } else if (cmd === "resume") {
+      appendCli(`Opening resume preview (${currentResumeUrl})...`);
+      openResumeModal();
     } else if (cmd === "contact") {
       appendCli(`Email: ${p.email || "contact@sourjyanagori.dev"}\nJumping to contact form...`);
       document.getElementById("contact").scrollIntoView({ behavior: "smooth" });
@@ -337,6 +381,7 @@
   });
 
   /* ---------- INIT ---------- */
+  syncResumeLinks(DEFAULT_RESUME_URL);
   applyTheme(document.documentElement.getAttribute("data-theme") || "dark", false);
   loadPortfolioData();
 })();
