@@ -1,0 +1,72 @@
+{
+  "profile": {
+    "full_name": "Sourjya Nagori",
+    "role_title": "Backend & Systems Developer",
+    "location": "Kolkata, India (Remote-Ready)",
+    "availability_badge": "Open to Remote Backend & Full-Stack Roles",
+    "bio": "Backend engineer focused on pragmatic, self-hosted web systems, clean SQL data modeling, REST APIs, and automated workflows. I build reliable software in Python (FastAPI) and Core PHP that solves everyday operational friction without bloated infrastructure.",
+    "email": "contact@sourjyanagori.dev",
+    "github_url": "https://github.com/SourjyaNagori",
+    "linkedin_url": "",
+    "resume_url": "",
+    "default_theme": "dark",
+    "boot_lines_list": [
+      "booting sourjya.dev kernel v1.0 ...",
+      "mounting backend services [python, php, sql, docker] ... OK",
+      "verifying api endpoints & live telemetry ... 200 OK",
+      "session ready. type 'help' in hero shell or scroll to explore."
+    ]
+  },
+  "projects": [
+    {
+      "id": 1,
+      "title": "SubRadar Alerts",
+      "slug": "subradar-alerts",
+      "summary": "Self-hosted OTT, utility, and UPI AutoPay subscription tracker with automated 10-day advance Email and Telegram renewal alerts.",
+      "architecture_note": "Dual SQLite/PostgreSQL adapter, composite unique idempotency keys on alert_logs, and zero-cost daily scheduling via GitHub Actions cron + Render Docker.",
+      "tech_list": ["Python", "FastAPI", "PostgreSQL", "SQLite", "Docker", "GitHub Actions"],
+      "github_url": "https://github.com/SourjyaNagori/subradar-alerts",
+      "live_url": ""
+    },
+    {
+      "id": 2,
+      "title": "University Admission & Exam Portals",
+      "slug": "university-exam-portals",
+      "summary": "Production multi-course student admission, online fee payment, examination form-fillup, and dynamic certificate generation systems serving public universities.",
+      "architecture_note": "Core PHP and raw SQL tuned for high-concurrency deadline traffic, webhook-safe payment reconciliation, and automated PDF/captcha verification workflows.",
+      "tech_list": ["Core PHP", "MySQL", "Linux", "Nginx/Apache", "Payment & SMS Gateways"],
+      "github_url": "https://github.com/SourjyaNagori",
+      "live_url": ""
+    },
+    {
+      "id": 3,
+      "title": "Automated Market Data & Execution Pipelines",
+      "slug": "market-data-pipelines",
+      "summary": "Real-time WebSocket options/futures data ingestion pipelines, webhook execution listeners, and self-hosted analytics dashboards.",
+      "architecture_note": "Event-driven Python workers streaming live feeds, containerized Linux/Docker deployment behind Cloudflare, and deterministic validation checks.",
+      "tech_list": ["Python", "WebSockets", "REST APIs", "Docker", "Linux", "Cloudflare"],
+      "github_url": "https://github.com/SourjyaNagori",
+      "live_url": ""
+    }
+  ],
+  "skills": [
+    { "category": "Backend", "title": "Python & FastAPI", "subtitle": "REST APIs, async workers, Pytest, Pydantic" },
+    { "category": "Backend", "title": "Core PHP (7.4 / 8.x)", "subtitle": "Production web apps, payment & SMS gateways, PDF engines" },
+    { "category": "Database", "title": "MySQL & PostgreSQL", "subtitle": "Raw SQL, schema design, indexing, migrations, SQLite" },
+    { "category": "Infra & DevOps", "title": "Linux, Docker & Networking", "subtitle": "Ubuntu/CloudLinux, Nginx, Apache, Cloudflare, CCNA certified" }
+  ],
+  "experience": [
+    {
+      "title": "Independent Systems & Automation Developer",
+      "subtitle": "Web Platforms & Algorithmic Tools",
+      "timeframe": "Present",
+      "description": "Designing and deploying self-hosted Python/PHP web apps, real-time API pipelines, and cloud infrastructure."
+    },
+    {
+      "title": "Senior PHP Developer",
+      "subtitle": "University & Enterprise Web Portals",
+      "timeframe": "Prior",
+      "description": "Built and maintained admission, examination, and automated result/certificate portals with payment and SMS gateway integrations."
+    }
+  ]
+}

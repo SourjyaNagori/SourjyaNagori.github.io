@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sourjya Nagori — Backend & Systems Developer</title>
+  <meta name="description" content="Portfolio of Sourjya Nagori — Backend & Systems Developer building reliable Python (FastAPI), Core PHP, SQL, and Docker web applications." />
+  <script>
+    (function () {
+      var saved = localStorage.getItem("portfolio_theme");
+      if (saved === "light" || saved === "dark") {
+        document.documentElement.setAttribute("data-theme", saved);
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- ULTRA-FAST TERMINAL BOOT INTRO (~1.2s, skippable, runs once per session) -->
+  <div id="boot-screen" class="boot-screen" role="dialog" aria-label="System boot intro">
+    <div class="boot-window">
+      <div class="boot-bar">
+        <span class="boot-dots"><i></i><i></i><i></i></span>
+        <span class="boot-title">sourjya@portfolio — init</span>
+        <button id="btnSkipBoot" class="boot-skip" type="button">Skip [Esc]</button>
+      </div>
+      <div id="bootOutput" class="boot-output" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <!-- STICKY HEADER -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#top" class="brand">
+        <span class="brand-mark">&gt;_</span>
+        <span class="brand-name" id="navBrand">sourjya.dev</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#projects">Projects</a>
+        <a href="#skills">Skills</a>
+        <a href="#experience">Experience</a>
+        <a href="#contact">Contact</a>
+      </nav>
+
+      <div class="header-actions">
+        <span id="apiStatus" class="status-pill" title="Backend data sync status">
+          <span class="status-dot"></span>
+          <span id="apiStatusText">CACHE</span>
+        </span>
+        <button id="btnThemeToggle" class="theme-btn" type="button" aria-label="Switch color theme" title="Switch Light / Dark theme">
+          <span id="themeIcon">☀</span>
+          <span id="themeLabel">Light</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- HERO SECTION + OPTIONAL INTERACTIVE MINI-CLI -->
+    <section class="hero container">
+      <div class="hero-copy">
+        <div class="avail-badge">
+          <span class="pulse-dot"></span>
+          <span id="heroAvailability">Open to Remote Backend &amp; Full-Stack Roles</span>
+        </div>
+
+        <h1 id="heroName" class="hero-title">Sourjya Nagori</h1>
+        <p class="hero-subtitle">
+          <span id="heroRole">Backend &amp; Systems Developer</span>
+          <span class="sep">·</span>
+          <span id="heroLocation">Kolkata, India (Remote-Ready)</span>
+        </p>
+
+        <p id="heroBio" class="hero-bio"></p>
+
+        <div class="hero-cta">
+          <a href="#projects" class="btn btn-primary">Explore Projects</a>
+          <a href="#contact" class="btn btn-secondary">Contact Me</a>
+          <a id="linkGithub" href="https://github.com/SourjyaNagori" target="_blank" rel="noopener" class="btn btn-ghost">GitHub ↗</a>
+          <a id="linkLinkedin" href="#" target="_blank" rel="noopener" class="btn btn-ghost hidden">LinkedIn ↗</a>
+          <a id="linkResume" href="#" target="_blank" rel="noopener" class="btn btn-ghost hidden">Resume PDF ↗</a>
+        </div>
+      </div>
+
+      <!-- INTERACTIVE MINI-CLI WIDGET -->
+      <aside class="cli-card" aria-label="Interactive portfolio terminal">
+        <div class="cli-header">
+          <span class="boot-dots"><i></i><i></i><i></i></span>
+          <span class="cli-title">guest@sourjya:~</span>
+          <span class="cli-hint">interactive shell</span>
+        </div>
+
+        <div id="cliLog" class="cli-log">
+          <div class="cli-line muted">Type a command or click a shortcut below. Try <code>help</code>.</div>
+        </div>
+
+        <div class="cli-chips">
+          <button type="button" class="chip" data-cmd="whoami">whoami</button>
+          <button type="button" class="chip" data-cmd="projects">projects</button>
+          <button type="button" class="chip" data-cmd="skills">skills</button>
+          <button type="button" class="chip" data-cmd="theme">theme</button>
+          <button type="button" class="chip" data-cmd="contact">contact</button>
+        </div>
+
+        <form id="cliForm" class="cli-input-row" autocomplete="off">
+          <label for="cliInput" class="cli-prompt">$</label>
+          <input id="cliInput" type="text" placeholder="help, whoami, projects, clear..." spellcheck="false" />
+        </form>
+      </aside>
+    </section>
+
+    <!-- FEATURED PROJECTS -->
+    <section id="projects" class="section container">
+      <div class="section-head">
+        <p class="eyebrow">01 / PRODUCTION &amp; OPEN-SOURCE</p>
+        <h2>Featured Engineering Projects</h2>
+        <p class="section-desc">Real systems built for reliability, clean SQL modeling, and low-overhead deployment.</p>
+      </div>
+      <div id="projectsGrid" class="projects-grid"></div>
+    </section>
+
+    <!-- SKILLS & EXPERIENCE -->
+    <section id="skills" class="section container">
+      <div class="two-col">
+        <div>
+          <div class="section-head">
+            <p class="eyebrow">02 / CORE STACK</p>
+            <h2>Technical Skills</h2>
+          </div>
+          <div id="skillsList" class="skills-list"></div>
+        </div>
+
+        <div id="experience">
+          <div class="section-head">
+            <p class="eyebrow">03 / BACKGROUND</p>
+            <h2>Experience</h2>
+          </div>
+          <div id="experienceList" class="timeline"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CONTACT SECTION -->
+    <section id="contact" class="section container">
+      <div class="contact-wrap">
+        <div class="contact-info">
+          <p class="eyebrow">04 / CONNECT</p>
+          <h2>Let's Talk Engineering</h2>
+          <p class="section-desc">
+            Hiring for a remote Backend, Python/FastAPI, PHP, or Systems role—or want to discuss a project?
+            Send a message directly here; it lands straight in my backend inbox.
+          </p>
+          <div class="contact-meta">
+            <div>
+              <span class="meta-label">Direct Email</span>
+              <a id="contactEmailLink" href="mailto:contact@sourjyanagori.dev" class="meta-value">contact@sourjyanagori.dev</a>
+            </div>
+            <div>
+              <span class="meta-label">Endpoint</span>
+              <code class="meta-code">POST /api/public/contact</code>
+            </div>
+          </div>
+        </div>
+
+        <form id="contactForm" class="contact-form">
+          <!-- Hidden honeypot against spam bots -->
+          <input type="text" name="website" tabindex="-1" autocomplete="off" class="hp-field" aria-hidden="true" />
+
+          <div class="form-row">
+            <div class="field">
+              <label for="cName">Your Name</label>
+              <input id="cName" name="name" type="text" required minlength="2" placeholder="Jane Doe" />
+            </div>
+            <div class="field">
+              <label for="cEmail">Email Address</label>
+              <input id="cEmail" name="email" type="email" required placeholder="jane@company.com" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="cSubject">Subject / Role (optional)</label>
+            <input id="cSubject" name="subject" type="text" placeholder="Backend Developer — Remote" />
+          </div>
+
+          <div class="field">
+            <label for="cMessage">Message</label>
+            <textarea id="cMessage" name="message" rows="4" required minlength="5" placeholder="Share role details, project context, or preferred time to connect..."></textarea>
+          </div>
+
+          <div class="form-footer">
+            <div id="contactFeedback" class="form-feedback" aria-live="polite"></div>
+            <button id="btnSendContact" type="submit" class="btn btn-primary">Send Message</button>
+          </div>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>&copy; <span id="footerYear"></span> <span id="footerName">Sourjya Nagori</span> · Built lean without heavy frameworks.</p>
+      <div class="footer-links">
+        <button id="btnReplayBoot" type="button" class="text-link">Replay Boot Intro</button>
+        <a id="footerGithub" href="https://github.com/SourjyaNagori" target="_blank" rel="noopener" class="text-link">GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="./config.js"></script>
+  <script src="./app.js" defer></script>
+</body>
+</html>
