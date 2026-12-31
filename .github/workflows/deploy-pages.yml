@@ -31,10 +31,18 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Build hardened static bundle (minify, inline, remove standalone assets)
+      - name: Install SVG-to-PNG renderer for social preview card
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq librsvg2-bin fonts-dejavu-core
+      - name: Build hardened static bundle & compile 1200x630 OG PNG
         run: |
           rm -rf _site
           cp -r frontend _site
+          mkdir -p _site/assets
+          rsvg-convert -w 1200 -h 630 frontend/assets/og-card.svg -o _site/assets/og-card.png
+          test -s _site/assets/og-card.png
+          rm -f _site/assets/og-card.svg
           npx --yes esbuild frontend/styles.css --minify --outfile=_site/_styles.min.css
           npx --yes esbuild frontend/config.js --minify --outfile=_site/_config.min.js
           npx --yes esbuild frontend/app.js --minify --outfile=_site/_app.min.js
